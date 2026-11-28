@@ -79,7 +79,7 @@ public class BattleManager {
         player2.setOnAttack(player1::receiveGarbage);
     }
 
-    private static GameManager createPlayer(BattleMode mode, Difficulty difficulty, long seed) {
+    public static GameManager createPlayer(BattleMode mode, Difficulty difficulty, long seed) {
         RouletteWheelGenerator generator = new RouletteWheelGenerator(
                 RouletteWheelGenerator.weightsWithI(difficulty.iBlockWeight()), new Random(seed));
         if (mode == BattleMode.ITEM) {

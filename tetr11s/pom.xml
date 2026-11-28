@@ -68,6 +68,7 @@
                         <exclude>com/tetr11s/app/**</exclude>
                         <exclude>com/tetr11s/game/view/**</exclude>
                         <exclude>com/tetr11s/game/controller/GameController*.class</exclude>
+                        <exclude>com/tetr11s/game/controller/P2PBattleController*.class</exclude>
                     </excludes>
                 </configuration>
                 <executions>

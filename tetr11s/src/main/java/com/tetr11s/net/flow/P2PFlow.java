@@ -49,10 +49,9 @@ public final class P2PFlow {
         LobbyView showLobby();
 
         /**
-         * 카운트다운이 끝나 대전이 시작됨. 대전 화면을 띄웠으면 true
-         * (대전 화면은 7단계에서 붙인다. 그 전에는 false를 돌려주고, 흐름은 로비에 안내만 띄운다)
+         * 카운트다운이 끝나 대전이 시작됨.
          */
-        boolean showBattle(Session session, Message.Start start);
+        void showBattle(P2PBattle battle);
     }
 
     /**
@@ -89,6 +88,8 @@ public final class P2PFlow {
     private Session session;         // 연결된 뒤
     private boolean isHost;
     private LobbyView lobby;         // 로비를 보여 주는 중이면 그 화면, 대전 화면이면 null
+    private P2PBattle battle;               // 대전 화면이면 그 판, 로비면 null
+    private Message.LobbyState lastLobby;   // 마지막 로비 상태
     private boolean myReady;
     private String difficultyText;   // 로비 위쪽에 보여 줄 난이도 안내 (대전 뒤 로비를 다시 띄울 때 씀)
 
@@ -176,6 +177,7 @@ public final class P2PFlow {
     public void close() {
         generation++;
         lobby = null;
+        battle = null;
         if (host != null) {
             host.cancel();
             host = null;
@@ -274,6 +276,7 @@ public final class P2PFlow {
         session = newSession;
         isHost = asHost;
         myReady = false;
+        lastLobby = null;
         showLobby(difficultyText);
         session.start();   // 서버는 여기서 첫 로비 상태를 보낸다
     }
@@ -302,6 +305,21 @@ public final class P2PFlow {
             }
         });
         lobby.showConnection(isHost, session.remoteAddress(), text);
+        showLobbyState();
+    }
+
+    private void showLobbyState() {
+        if (lobby != null && lastLobby != null) {
+            boolean peerReady = isHost ? lastLobby.guestReady() : lastLobby.hostReady();
+            lobby.showLobby(lastLobby.mode(), myReady, peerReady);
+        }
+    }
+
+    private void backToLobby() {
+        String result = battle.outcome().message();
+        battle = null;
+        showLobby(difficultyText);
+        lobby.showResult(result);
     }
 
     /** 세션이 알려 주는 일 (startSession마다 새로 만들어서, 지난 세션의 알림과 섞이지 않게 한다) */
@@ -318,11 +336,10 @@ public final class P2PFlow {
             if (!mine()) {
                 return;
             }
+
+            lastLobby = state;
             myReady = isHost ? state.hostReady() : state.guestReady();
-            boolean peerReady = isHost ? state.guestReady() : state.hostReady();
-            if (lobby != null) {
-                lobby.showLobby(state.mode(), myReady, peerReady);
-            }
+            showLobbyState();
         }
 
         @Override
@@ -338,49 +355,40 @@ public final class P2PFlow {
             if (!mine()) {
                 return;
             }
-            if (screens.showBattle(session, start)) {
-                lobby = null;   // 대전 화면으로 넘어감
-            } else if (lobby != null) {
-                lobby.showMessage("대전이 시작됐습니다. 대전 화면은 다음 단계에서 연결됩니다 (Esc로 나가기)");
-            }
+            lobby = null;
+            battle = new P2PBattle(session, start, new P2PBattle.Listener() {
+                @Override public void onBackToLobby() { if (battle != null) backToLobby(); }
+                @Override public void onLeave() { if (battle != null) backToMenu(); }
+            });
+            screens.showBattle(battle);
         }
 
         @Override
         public void onAttack(List<GarbageLine> lines) {
-            // 대전 화면(7단계)이 받는다
+            if (mine() && battle != null) battle.receiveAttack(lines); 
         }
 
         @Override
         public void onTimeUp() {
-            if (mine() && lobby != null) {
-                session.submitFinalScore(0);   // 대전 화면이 아직 없을 때: 점수 0으로 낸다 (7단계에서는 대전 화면이 낸다)
-            }
+            if (mine() && battle != null) battle.timeUp();
         }
 
         @Override
         public void onResult(Outcome outcome) {
-            if (!mine()) {
-                return;
-            }
-            if (lobby == null) {
-                showLobby(difficultyText);   // 대전 화면에서 로비로 돌아온다
-            }
-            lobby.showMessage("");
-            lobby.showResult(outcome.message());
+            if (mine() && battle != null) battle.finish(outcome);
         }
 
         @Override
         public void onNetworkStatus(boolean lagging, long rttMillis, long silentMillis) {
-            if (mine() && lobby != null) {
-                lobby.showNetwork(lagging, rttMillis);
-            }
+            if (!mine()) return;
+            if (lobby != null) lobby.showNetwork(lagging, rttMillis);
+            if (battle != null) battle.updateNetwork(lagging, rttMillis);
+            
         }
 
         @Override
         public void onEnded(End reason) {
-            if (!mine()) {
-                return;
-            }
+            if (!mine())return;
             session = null;   // 이미 닫혔으니 close에서 다시 닫지 않는다
             close();
             screens.showMenu(reason.message());

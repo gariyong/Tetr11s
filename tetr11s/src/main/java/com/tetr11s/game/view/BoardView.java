@@ -1,12 +1,13 @@
 package com.tetr11s.game.view;
 
 import com.tetr11s.game.Board;
+import com.tetr11s.game.BoardSnapshot;
 import com.tetr11s.game.GameManager;
+import com.tetr11s.game.ItemGameManager;
+import com.tetr11s.game.item.Item;
 import com.tetr11s.game.tetromino.Block;
 import com.tetr11s.game.tetromino.Cell;
 import com.tetr11s.game.tetromino.Tetromino;
-import com.tetr11s.game.item.Item;
-import com.tetr11s.game.ItemGameManager;
 import com.tetr11s.settings.DefaultPalette;
 
 import javafx.scene.canvas.Canvas;
@@ -141,6 +142,24 @@ public class BoardView extends Canvas {
         if (game instanceof ItemGameManager itemGame) {
             for (ItemGameManager.ExplosionEffect e : itemGame.getActiveExplosions(nowMs)) {
                 drawExplosion(e, nowMs);
+            }
+        }
+    }
+
+    public void render(BoardSnapshot snapshot, boolean flashOn) {
+    clear();
+        for (int r = 0; r < rows; r++) {
+            for (int c = 0; c < cols; c++) {
+                Tetromino type = snapshot == null ? null : snapshot.typeAt(r, c);
+                if (type == null) { set(r, c, EMPTY, BACKGROUND_COLOR, null); continue; }
+                if (snapshot.isGhost(r, c)) set(r, c, GHOST, palette.getColor(type), type);
+                else if (snapshot.isGarbage(r, c)) set(r, c, palette.getSymbol(type), GARBAGE_COLOR, null);
+                else set(r, c, palette.getSymbol(type), palette.getColor(type), type);
+                Item item = snapshot.itemAt(r, c);
+                if (item != null) drawItem(r, c, item);
+            }
+            if (flashOn && snapshot != null && snapshot.isClearing(r)) {
+                for (int c = 0; c < cols; c++) set(r, c, FLASH, FLASH_COLOR, null);
             }
         }
     }
