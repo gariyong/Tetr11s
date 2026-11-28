@@ -68,6 +68,7 @@ public class ScreenManager {
     private final ScoreStore scoreStore = new ScoreStore(false);
     private final ScoreStore itemScoreStore = new ScoreStore(true);
     private ActiveScreen currentScreen;
+    private Runnable onLeaveCurrentScreen;
     private P2PFlow p2p;   // P2P 대전 흐름 (처음 쓸 때 만든다)
     private ChangeListener<Boolean> focusListener; 
 
@@ -123,8 +124,14 @@ public class ScreenManager {
      * listener 가 게임이 끝나도 남아있어, 이를 없애는 기능 추가
      */
     private void stopCurrentGame(){
+        if (onLeaveCurrentScreen != null) {
+            onLeaveCurrentScreen.run();
+            onLeaveCurrentScreen = null;
+        }
         if(currentScreen != null){
-            stage.focusedProperty().removeListener(focusListener);
+            if (focusListener != null) {
+                stage.focusedProperty().removeListener(focusListener);
+            }
             currentScreen.stop();
             currentScreen=null;
             focusListener=null; 
@@ -153,6 +160,7 @@ public class ScreenManager {
         if (initialMessage != null && !initialMessage.isBlank()) {
             controller.showMessage(initialMessage);
         }
+        onLeaveCurrentScreen = controller::stop;
 
         stage.setTitle("Tetr11s");
         mountScene(root, MENU_BASE_WIDTH, MENU_BASE_HEIGHT);

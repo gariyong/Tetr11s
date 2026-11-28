@@ -1,39 +1,61 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.canvas.Canvas?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane fx:id="root" fx:controller="com.tetr11s.app.controller.StartMenuController"
+<!--
+시작화면 5계층 구조 (아래에서 위로 쌓임):
+1. 철판+TETR11S 배경(미세 진동) + 우측 하단 '크기' 버튼(펄스)
+2. 메뉴 버튼 목록 (이미지 + 텍스트, 방향키 선택 시 네온)
+3. 무지개색 오버레이 (BlendMode.OVERLAY, opacity 0.13 ~ 0.35 왕복)
+4. 스티커 레이어 (실행 시 랜덤 애니메이션 프리셋 부여)
+5. 가장자리 글리치 누적 캔버스 (단일 Canvas 스탬핑으로 메모리 고정)
+-->
+<StackPane fx:id="root" fx:controller="com.tetr11s.app.controller.StartMenuController"
         xmlns="http://javafx.com/javafx/21"
         xmlns:fx="http://javafx.com/fxml/1"
         prefWidth="480" prefHeight="640"
-        stylesheets="@../css/start_menu.css" styleClass="start-menu"
+        stylesheets="@../css/start_menu.css" styleClass="start-stage"
         focusTraversable="true" onKeyPressed="#onKeyPressed">
-        <top>
-               <Label text="TETR11S" styleClass="title" BorderPane.alignment="CENTER"/>
-        </top>
-        <center>
-               <!--
-               메뉴 항목은 StartMenuController가 목록을 보고 채운다
-               -->
-               <VBox fx:id="menuBox" alignment="CENTER" spacing="12"/>
-        </center>
-        <bottom>
-               <VBox alignment="CENTER" spacing="8">
-                      <children>
-                             <Label fx:id="messageLabel" styleClass="message" minHeight="20"/>
-                             <Label text="↑↓ 이동     Enter 선택" styleClass="key-hint"/>
-                             <BorderPane>
-                                    <left>
-                                           <Label text="설정 초기화" styleClass="corner-setting"
-                                                  onMouseClicked="#resetSettings"/>
-                                    </left>
-                                    <right>
-                                           <Label text="Size" styleClass="corner-setting"
-                                                  onMouseClicked="#cycleSize"/>
-                                    </right>
-                             </BorderPane>
-                      </children>
-               </VBox>
-        </bottom>
-</BorderPane>
+
+        <!-- Layer 1: 철판 + 타이틀 통합 배경 (덜덜 떨림 여유분 포함 500x660) -->
+        <ImageView fx:id="plateBgView" fitWidth="500" fitHeight="660"
+                   preserveRatio="false" mouseTransparent="true"/>
+
+        <!-- Layer 1 하단 우측: '크기' 조절 버튼 (작아졌다 커졌다) + 상태 메시지 -->
+        <Label fx:id="messageLabel" styleClass="start-message"
+               mouseTransparent="true" StackPane.alignment="BOTTOM_LEFT">
+               <StackPane.margin>
+                      <Insets bottom="14" left="14"/>
+               </StackPane.margin>
+        </Label>
+        <Label fx:id="sizeLabel" text="크기" styleClass="start-size-btn"
+               onMouseClicked="#cycleSize" StackPane.alignment="BOTTOM_RIGHT">
+               <StackPane.margin>
+                      <Insets bottom="14" right="18"/>
+               </StackPane.margin>
+        </Label>
+
+        <!-- Layer 2: 메뉴 버튼 목록 (TETR11S 로고 아래 배치) -->
+        <VBox fx:id="menuBox" alignment="TOP_CENTER" spacing="9" pickOnBounds="false">
+               <padding>
+                      <Insets top="236" right="0" bottom="0" left="0"/>
+               </padding>
+        </VBox>
+
+        <!-- Layer 3: 무지개색 오버레이 레이어 (BlendMode.OVERLAY, opacity 0.13 ~ 0.35) -->
+        <ImageView fx:id="rainbowOverlay" fitWidth="480" fitHeight="640"
+                   preserveRatio="false" mouseTransparent="true"/>
+
+        <!-- Layer 4: 스티커 레이어 (랜덤 애니메이션 프리셋) -->
+        <Pane fx:id="stickerLayer" prefWidth="480" prefHeight="640"
+              minWidth="480" minHeight="640" maxWidth="480" maxHeight="640"
+              mouseTransparent="true"/>
+
+        <!-- Layer 5: 가장자리 글리치 누적 캔버스 (최상단) -->
+        <Canvas fx:id="glitchCanvas" width="480" height="640" mouseTransparent="true"/>
+</StackPane>
