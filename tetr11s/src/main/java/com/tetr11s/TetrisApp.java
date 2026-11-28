@@ -1,6 +1,7 @@
 package com.tetr11s;
 
 import com.tetr11s.app.ScreenManager;
+import com.tetr11s.audio.BgmManager;
 
 import javafx.application.Application;
 import javafx.stage.Stage;
@@ -14,12 +15,14 @@ public class TetrisApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
+        BgmManager.start();
         screen = new ScreenManager(stage);
         screen.showStartMenu();
     }
 
     @Override 
     public void stop(){
+        BgmManager.stop();
         if(screen != null){
             screen.shutdown();
         }

@@ -59,15 +59,15 @@
 }
 
 .start-menu-btn-label {
-    -fx-font-size: 21px;
-    -fx-font-weight: bold;
+    -fx-font-size: 19px;
+    -fx-font-weight: normal;
     -fx-text-fill: #0e1018;
     -fx-effect: dropshadow(gaussian, rgba(255, 255, 255, 0.85), 3, 0.7, 0, 0);
 }
 
 .start-menu-btn:selected .start-menu-btn-label {
-    -fx-font-size: 22px;
-    -fx-font-weight: bold;
+    -fx-font-size: 20px;
+    -fx-font-weight: normal;
     -fx-text-fill: #ffffff;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.95), 5, 0.85, 0, 0);
 }

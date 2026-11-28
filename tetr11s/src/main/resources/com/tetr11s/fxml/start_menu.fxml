@@ -40,10 +40,10 @@
                </StackPane.margin>
         </Label>
 
-        <!-- Layer 2: 메뉴 버튼 목록 (TETR11S 로고 아래 배치) -->
-        <VBox fx:id="menuBox" alignment="TOP_CENTER" spacing="9" pickOnBounds="false">
+        <!-- Layer 2: 메뉴 버튼 목록 (TETR11S 로고 아래 어슷하게 배치) -->
+        <VBox fx:id="menuBox" alignment="TOP_CENTER" spacing="8" pickOnBounds="false">
                <padding>
-                      <Insets top="236" right="0" bottom="0" left="0"/>
+                      <Insets top="246" right="0" bottom="0" left="0"/>
                </padding>
         </VBox>
 

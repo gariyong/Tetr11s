@@ -47,8 +47,11 @@ public class StartMenuController {
 
     private static final double SCREEN_W = ScreenManager.MENU_BASE_WIDTH;
     private static final double SCREEN_H = ScreenManager.MENU_BASE_HEIGHT;
-    private static final double BTN_W = 244;
-    private static final double BTN_H = 46;
+    private static final double BTN_W = 212;
+    private static final double BTN_H = 40;
+    // 버튼 6개를 어슷하게 엇갈려 쌓기 위한 좌우 오프셋(px)과 미세 기울기(deg)
+    private static final double[] BTN_STAGGER_X = {-18, 16, -14, 20, -16, 14};
+    private static final double[] BTN_STAGGER_ROT = {-2.2, 1.8, -1.5, 2.3, -1.9, 1.4};
 
     // Layer 1 철판 미세 진동 주기 및 강도
     private static final double JITTER_INTERVAL_SEC = 0.042;
@@ -59,11 +62,12 @@ public class StartMenuController {
     private static final double OVERLAY_MIN_OPACITY = 0.13;
     private static final double OVERLAY_MAX_OPACITY = 0.35;
 
-    // Layer 5 글리치 누적 스탬핑 간격 (단일 Canvas에 덮어 그려 메모리 고정)
+    // Layer 5 글리치 누적 스탬핑 대기 시간(5초) 및 간격 (단일 Canvas에 덮어 그려 메모리 고정)
+    private static final double GLITCH_START_DELAY_SEC = 5.0;
     private static final double GLITCH_STAMP_INTERVAL_SEC = 0.55;
 
     private static final String ASSET_BASE = "/com/tetr11s/assets/start/";
-    private static final String OPTIONAL_FONT_PATH = "/com/tetr11s/assets/fonts/start_font.ttf";
+    private static final String BUTTON_FONT_PATH = "/com/tetr11s/assets/fonts/HVD_Peace.ttf";
 
     private static final Image IMG_PLATE = loadImage(ASSET_BASE + "start_0.png");
     private static final Image IMG_BTN_NORMAL = loadImage(ASSET_BASE + "start_btn.png");
@@ -74,17 +78,17 @@ public class StartMenuController {
     private static final Image IMG_STICKER_BULLET = loadImage(ASSET_BASE + "sticker_1.png");
     private static final Image IMG_STICKER_UD = loadImage(ASSET_BASE + "sticker_ud.png");
     private static final Image IMG_STICKER_ENTER = loadImage(ASSET_BASE + "sticker_enter.png");
-    private static final String CUSTOM_FONT_FAMILY = loadOptionalFontFamily();
+    private static final String BUTTON_FONT_FAMILY = loadButtonFontFamily();
 
     private ScreenManager screenManager;
 
     private final MenuModel menu = new MenuModel(List.of(
-            new MenuEntry("게임 시작", () -> screenManager.showGame(false)),
-            new MenuEntry("아이템전 시작", () -> screenManager.showGame(true)),
-            new MenuEntry("대전모드", this::openMultimode),
-            new MenuEntry("설정", this::openSettings),
-            new MenuEntry("스코어보드", this::openScoreboard),
-            new MenuEntry("게임 종료", this::exitGame)
+            new MenuEntry("normal mode", () -> screenManager.showGame(false)),
+            new MenuEntry("item mode", () -> screenManager.showGame(true)),
+            new MenuEntry("2 players", this::openMultimode),
+            new MenuEntry("settings", this::openSettings),
+            new MenuEntry("score board", this::openScoreboard),
+            new MenuEntry("QUIT", this::exitGame)
     ));
 
     @FXML
@@ -147,7 +151,6 @@ public class StartMenuController {
         if (IMG_PLATE != null) {
             plateBgView.setImage(IMG_PLATE);
         }
-        applyOptionalFont(sizeLabel, 19);
 
         // Layer 2: 이미지 + 텍스트 메뉴 버튼 생성
         neonGlow = new DropShadow();
@@ -204,13 +207,15 @@ public class StartMenuController {
 
         Label label = new Label(text);
         label.getStyleClass().add("start-menu-btn-label");
-        applyOptionalFont(label, 21);
+        applyButtonFont(label);
 
         StackPane container = new StackPane(bgView, label);
         container.getStyleClass().add("start-menu-btn");
         container.setPrefSize(BTN_W, BTN_H);
         container.setMinSize(BTN_W, BTN_H);
         container.setMaxSize(BTN_W, BTN_H);
+        container.setTranslateX(BTN_STAGGER_X[index % BTN_STAGGER_X.length]);
+        container.setRotate(BTN_STAGGER_ROT[index % BTN_STAGGER_ROT.length]);
         container.setOnMouseEntered(event -> selectIndex(index));
         container.setOnMouseClicked(event -> {
             selectIndex(index);
@@ -315,7 +320,7 @@ public class StartMenuController {
                 updateSelectedNeon(elapsedSec);
                 updateRainbowOverlay(elapsedSec);
                 updateStickers(elapsedSec, dt);
-                updateGlitchAccumulation(dt);
+                updateGlitchAccumulation(elapsedSec, dt);
             }
         };
         animator.start();
@@ -367,8 +372,11 @@ public class StartMenuController {
         }
     }
 
-    /** Layer 5: 단일 Canvas에 가장자리 글리치를 점차 안쪽으로 무한 겹쳐 쌓기 */
-    private void updateGlitchAccumulation(double dt) {
+    /** Layer 5: 5초 뒤부터 단일 Canvas에 가장자리 글리치를 점차 안쪽으로 무한 겹쳐 쌓기 */
+    private void updateGlitchAccumulation(double elapsedSec, double dt) {
+        if (elapsedSec < GLITCH_START_DELAY_SEC) {
+            return;
+        }
         glitchAccumSec += dt;
         if (glitchAccumSec < GLITCH_STAMP_INTERVAL_SEC) {
             return;
@@ -445,9 +453,10 @@ public class StartMenuController {
         screenManager.refreshStartMenu("크기: " + res + " (" + next + "배)");
     }
 
-    private static void applyOptionalFont(Label label, double size) {
-        if (CUSTOM_FONT_FAMILY != null) {
-            label.setFont(Font.font(CUSTOM_FONT_FAMILY, size));
+    private static void applyButtonFont(Label label) {
+        if (BUTTON_FONT_FAMILY != null) {
+            // 인라인 스타일로 지정해야 루트의 -fx-font-family("Malgun Gothic") 상속보다 우선 적용된다
+            label.setStyle("-fx-font-family: '" + BUTTON_FONT_FAMILY + "';");
         }
     }
 
@@ -459,12 +468,12 @@ public class StartMenuController {
         return new Image(url.toExternalForm());
     }
 
-    private static String loadOptionalFontFamily() {
-        try (InputStream stream = StartMenuController.class.getResourceAsStream(OPTIONAL_FONT_PATH)) {
+    private static String loadButtonFontFamily() {
+        try (InputStream stream = StartMenuController.class.getResourceAsStream(BUTTON_FONT_PATH)) {
             if (stream == null) {
                 return null;
             }
-            Font loaded = Font.loadFont(stream, 22);
+            Font loaded = Font.loadFont(stream, 19);
             return loaded == null ? null : loaded.getFamily();
         } catch (IOException e) {
             return null;
