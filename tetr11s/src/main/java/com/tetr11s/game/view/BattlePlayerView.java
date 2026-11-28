@@ -19,7 +19,7 @@ import javafx.scene.text.FontWeight;
 /**
  * 로컬 대전 화면에서 플레이어 1명분의 UI(홀드 + 보드 + 사이드바)를 담당하는 재사용 컴포넌트.
  *
- * boardOnLeft 값에 따라 P1은 [홀드 | 보드 | 사이드바], P2는 [사이드바 | 홀드 | 보드]로 배치된다.
+ * boardOnLeft 값에 따라 P1은 [홀드 | 보드 | 사이드바], P2는 [사이드바 | 보드 | 홀드]로 좌우 대칭 배치된다.
  */
 public class BattlePlayerView extends HBox {
 
@@ -85,11 +85,11 @@ public class BattlePlayerView extends HBox {
         // 보드 캔버스 위쪽은 버퍼 줄 자리라서, 홀드·옆 정보는 그만큼 내려 보드 테두리와 맞춘다
         HBox.setMargin(holdView, new Insets(BoardView.BUFFER_HEIGHT, 0, 0, 0));
         HBox.setMargin(side, new Insets(BoardView.BUFFER_HEIGHT, 0, 0, 0));
-        // 홀드 칸은 두 플레이어 모두 보드 왼쪽 위에 둔다
+        // P1은 [홀드 | 보드 | 사이드바], P2는 [사이드바 | 보드 | 홀드]로 좌우 대칭 배치한다
         if (boardOnLeft) {
             getChildren().addAll(holdView, boardView, side);
         } else {
-            getChildren().addAll(side, holdView, boardView);
+            getChildren().addAll(side, boardView, holdView);
         }
     }
 

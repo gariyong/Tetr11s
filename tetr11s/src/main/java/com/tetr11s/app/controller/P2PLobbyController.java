@@ -1,36 +1,44 @@
 package com.tetr11s.app.controller;
 
+import java.util.List;
+
+import com.tetr11s.app.menu.MenuEntry;
+import com.tetr11s.app.menu.MenuModel;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.net.flow.LobbyView;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.control.Label;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.util.Duration;
 
 /**
  * P2P 로비 (p2p_lobby.fxml): 연결 직후와 매 판이 끝난 뒤의 대기 화면
  *
  * 조작: ←→ 모드 고르기(서버만), Enter '게임 시작' / '준비 취소', Esc 나가기, 마우스 클릭
- * 화면은 받은 상태를 그리고 누른 것을 알리기만 한다. 모드나 준비 상태를 실제로 바꾸는 건 P2P 흐름 담당이다
- * 이전 화면에서 누른 Enter(접속)가 여기서 '게임 시작'으로 처리되지 않도록, 키를 한 번 뗄 때까지는 Enter·Esc를 받지 않는다
+ * 대전 종료 후에는 결과 오버레이에서 승패를 표시하고,
+ * 대기실로(다시 대전) / 시작 메뉴로 / 게임 종료를 선택할 수 있다 (스코어보드 미사용).
  */
 public class P2PLobbyController implements LobbyView {
 
     private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
     private static final PseudoClass READY = PseudoClass.getPseudoClass("ready");
     private static final PseudoClass LAG = PseudoClass.getPseudoClass("lag");
+    private static final long RESULT_INPUT_GUARD_MS = 300L;
 
     private static final BattleMode[] MODES = BattleMode.values();
 
     @FXML
-    private BorderPane root;
+    private StackPane root;
 
     @FXML
     private Label connectionLabel;
@@ -68,7 +76,24 @@ public class P2PLobbyController implements LobbyView {
     @FXML
     private Label keyHintLabel;
 
+    @FXML
+    private VBox resultOverlay;
+
+    @FXML
+    private Label resultOverlayTitle;
+
+    @FXML
+    private VBox resultMenuBox;
+
     private Listener listener;
+    private Runnable onStartMenu = () -> {
+        if (listener != null) {
+            listener.onLeave();
+        }
+    };
+    private Runnable onExitGame = Platform::exit;
+    private MenuModel resultMenu;
+    private long resultShownAtMs;
     private boolean host;
     private BattleMode mode = BattleMode.NORMAL;
     private boolean countingDown = false;
@@ -96,6 +121,18 @@ public class P2PLobbyController implements LobbyView {
                 root.requestFocus();
             }
         });
+        rebuildResultMenu();
+    }
+
+    /** 대전 종료 결과 오버레이의 '시작 메뉴로', '게임 종료' 동작을 설정한다. */
+    public void setEndActions(Runnable onStartMenu, Runnable onExitGame) {
+        if (onStartMenu != null) {
+            this.onStartMenu = onStartMenu;
+        }
+        if (onExitGame != null) {
+            this.onExitGame = onExitGame;
+        }
+        rebuildResultMenu();
     }
 
     @Override
@@ -129,6 +166,7 @@ public class P2PLobbyController implements LobbyView {
 
     @Override
     public void showCountdown(long millis) {
+        hideResultOverlay();
         stopCountdown();
         countingDown = true;
         readyButton.pseudoClassStateChanged(SELECTED, false);
@@ -147,7 +185,24 @@ public class P2PLobbyController implements LobbyView {
 
     @Override
     public void showResult(String text) {
-        resultLabel.setText(text);
+        String normalized = text == null ? "" : text;
+        resultLabel.setText(normalized);
+        if (normalized.isBlank()) {
+            hideResultOverlay();
+            return;
+        }
+        resultOverlayTitle.setText(normalized);
+        if (normalized.contains("승리")) {
+            resultOverlayTitle.setTextFill(Color.rgb(90, 210, 255));
+        } else if (normalized.contains("패배")) {
+            resultOverlayTitle.setTextFill(Color.rgb(255, 123, 123));
+        } else {
+            resultOverlayTitle.setTextFill(Color.rgb(245, 220, 90));
+        }
+        rebuildResultMenu();
+        resultShownAtMs = nowMillis();
+        resultOverlay.setVisible(true);
+        resultOverlay.setManaged(true);
     }
 
     @Override
@@ -164,6 +219,27 @@ public class P2PLobbyController implements LobbyView {
 
     @FXML
     private void onKeyPressed(KeyEvent event) {
+        if (resultOverlay != null && resultOverlay.isVisible()) {
+            event.consume();
+            if (nowMillis() - resultShownAtMs < RESULT_INPUT_GUARD_MS) {
+                return;
+            }
+            switch (event.getCode()) {
+                case UP -> {
+                    resultMenu.moveUp();
+                    showResultSelection();
+                }
+                case DOWN -> {
+                    resultMenu.moveDown();
+                    showResultSelection();
+                }
+                case ENTER -> resultMenu.activate();
+                case ESCAPE -> onStartMenu.run();
+                default -> {
+                }
+            }
+            return;
+        }
         switch (event.getCode()) {
             case LEFT -> selectMode(MODES[Math.floorMod(mode.ordinal() - 1, MODES.length)]);
             case RIGHT -> selectMode(MODES[Math.floorMod(mode.ordinal() + 1, MODES.length)]);
@@ -226,5 +302,59 @@ public class P2PLobbyController implements LobbyView {
         } else {
             keyHintLabel.setText("Enter 게임 시작/취소     Esc 나가기");
         }
+    }
+
+    private void rebuildResultMenu() {
+        if (resultMenuBox == null) {
+            return;
+        }
+        resultMenu = new MenuModel(List.of(
+                new MenuEntry("대기실로 (다시 대전)", this::hideResultOverlay),
+                new MenuEntry("시작 메뉴로", () -> onStartMenu.run()),
+                new MenuEntry("게임 종료", () -> onExitGame.run())
+        ));
+        resultMenuBox.getChildren().clear();
+        for (int i = 0; i < resultMenu.entries().size(); i++) {
+            int index = i;
+            Label item = new Label(resultMenu.entries().get(i).label());
+            item.getStyleClass().add("p2p-result-item");
+            item.setOnMouseEntered(event -> selectResultIndex(index));
+            item.setOnMouseClicked(event -> {
+                selectResultIndex(index);
+                resultMenu.activate();
+            });
+            resultMenuBox.getChildren().add(item);
+        }
+        showResultSelection();
+    }
+
+    private void selectResultIndex(int index) {
+        if (resultMenu == null) {
+            return;
+        }
+        while (resultMenu.selectedIndex() != index) {
+            resultMenu.moveDown();
+        }
+        showResultSelection();
+    }
+
+    private void showResultSelection() {
+        if (resultMenuBox == null || resultMenu == null) {
+            return;
+        }
+        for (int i = 0; i < resultMenuBox.getChildren().size(); i++) {
+            resultMenuBox.getChildren().get(i).pseudoClassStateChanged(SELECTED, i == resultMenu.selectedIndex());
+        }
+    }
+
+    private void hideResultOverlay() {
+        if (resultOverlay != null) {
+            resultOverlay.setVisible(false);
+            resultOverlay.setManaged(false);
+        }
+    }
+
+    private static long nowMillis() {
+        return System.nanoTime() / 1_000_000;
     }
 }

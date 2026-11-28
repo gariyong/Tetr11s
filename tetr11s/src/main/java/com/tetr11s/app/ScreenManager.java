@@ -9,6 +9,7 @@ import java.util.Map;
 
 import com.tetr11s.app.controller.MenuScreenController;
 import com.tetr11s.app.controller.NameInputController;
+import com.tetr11s.app.controller.P2PLobbyController;
 import com.tetr11s.app.controller.ScoreBoardController;
 import com.tetr11s.app.controller.StartMenuController;
 import com.tetr11s.game.ActiveScreen;
@@ -267,7 +268,8 @@ public class ScreenManager {
                         throw new RuntimeException("시작 메뉴를 열 수 없습니다.", e);
                     }
                 },
-                () -> showBattle(mode));
+                () -> showBattle(mode),
+                Platform::exit);
 
         BattleScreen screen = new BattleScreen(controller, view);
         focusListener = (obs, wasFocused, isFocused) -> {
@@ -349,7 +351,23 @@ public class ScreenManager {
 
     /** P2P 로비를 띄우고, 그 화면을 다룰 수 있는 LobbyView를 돌려준다 */
     public LobbyView showP2PLobbyScreen() throws IOException {
-        return mountP2PScreen("p2p_lobby.fxml", "Tetr11s - P2P 대기실");
+        P2PLobbyController controller = mountP2PScreen("p2p_lobby.fxml", "Tetr11s - P2P 대기실");
+        controller.setEndActions(
+                () -> {
+                    if (p2p != null) {
+                        p2p.close();
+                    }
+                    try {
+                        showStartMenu();
+                    } catch (IOException e) {
+                        throw new RuntimeException("시작 메뉴를 열 수 없습니다.", e);
+                    }
+                },
+                () -> {
+                    shutdown();
+                    Platform.exit();
+                });
+        return controller;
     }
 
     // P2P 화면 하나를 읽어서 붙이고, 그 화면의 컨트롤러를 돌려준다
