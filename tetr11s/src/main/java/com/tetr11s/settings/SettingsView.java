@@ -1,5 +1,8 @@
 package com.tetr11s.settings;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -9,6 +12,7 @@ import java.util.Properties;
 import java.util.function.Consumer;
 
 import com.tetr11s.app.ScreenManager;
+import com.tetr11s.audio.BgmManager;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.controller.BattleKeyBindings;
 import com.tetr11s.game.controller.GameAction;
@@ -17,7 +21,14 @@ import com.tetr11s.game.tetromino.Cell;
 import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.score.ScoreStore;
 
+import javafx.animation.AnimationTimer;
+import javafx.animation.Interpolator;
+import javafx.animation.KeyFrame;
+import javafx.animation.KeyValue;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -27,43 +38,95 @@ import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContentDisplay;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.effect.BlendMode;
+import javafx.scene.effect.DisplacementMap;
+import javafx.scene.effect.FloatMap;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.util.Duration;
 
 /**
  * 설정 화면 (기준 크기 740x660).
  *
- * 왼쪽 고정폭 탭(디스플레이 · 게임 · 키 설정 · 기타)과 오른쪽 스크롤 영역으로 구성되며,
- * 싱글 플레이 키뿐 아니라 로컬 2인 대전(P1/P2) 키 설정, 기록 초기화, 전체 초기화를 모두 지원한다.
+ * 진입 시 철판 셔터가 닫힌 상태에서 긁히며 올라가는 연출과 효과음(2초부터 재생)을 거쳐
+ * CRT 녹색 터미널 설정창이 드러난다.
+ * 왼쪽 5개 탭(디스플레이 · 게임 · 키 설정 · 기타 · 크레딧) 중 선택된 탭의 설정만 표시하며,
+ * 방향키(상/하/좌/우)·Enter·Esc 및 마우스 조작을 모두 지원한다.
  */
-public class SettingsView extends BorderPane {
+public class SettingsView extends StackPane {
 
     public static final double BASE_WIDTH = 740;
     public static final double BASE_HEIGHT = 660;
 
-    private static final double SAMPLE_CELL_SIZE = 16;
-    private static final double TAB_COLUMN_WIDTH = 132;
-    private static final String[] TAB_NAMES = {"디스플레이", "게임", "키 설정", "기타"};
-    private static final javafx.css.PseudoClass SELECTED =
-            javafx.css.PseudoClass.getPseudoClass("selected");
+    // set_crt.png(1480x1320 -> 740x660) 패턴 기준 안전 화면 영역
+    private static final double TOP_SCREEN_X = 64;
+    private static final double TOP_SCREEN_Y = 24;
+    private static final double TOP_SCREEN_W = 618;
+    private static final double TOP_SCREEN_H = 74;
+
+    private static final double BOT_SCREEN_X = 64;
+    private static final double BOT_SCREEN_Y = 194;
+    private static final double BOT_SCREEN_W = 612;
+    private static final double BOT_SCREEN_H = 434;
+
+    private static final double SAMPLE_CELL_SIZE = 14;
+    private static final double TAB_COLUMN_WIDTH = 104;
+
+    private static final String[] TAB_NAMES = {"디스플레이", "게임", "키 설정", "기타", "크레딧"};
+
+    private static final String ASSET_SET_BASE = "/com/tetr11s/assets/set/";
+    private static final String SHUTTER_SFX_RESOURCE =
+            "/com/tetr11s/assets/sounds/freesound_community-closing-metal-door-44280.mp3";
+    private static final String TERMINAL_FONT_RESOURCE =
+            "/com/tetr11s/assets/fonts/ChosunCentennial_ttf.ttf";
+
+    private static final Image IMG_CRT = loadImage(ASSET_SET_BASE + "set_crt.png");
+    private static final Image IMG_MON = loadImage(ASSET_SET_BASE + "set_mon.png");
+    private static final Image IMG_SHUTTER = loadImage(ASSET_SET_BASE + "set_shutter.png");
+    private static final String TERMINAL_FONT_FAMILY = loadTerminalFontFamily();
+
+    // 아주 약한 CRT 어안렌즈 굴곡 계수
+    private static final double FISHEYE_STRENGTH = 0.008;
+    private static final double TICKER_SPEED_PX_PER_SEC = 38.0;
+    private static final String TICKER_TEXT =
+            "블럭을 클릭 후 좌우 드래그: 색조   ·   상하 드래그: 명도   ·   휠 스크롤: 채도          ";
+
+    private static final PseudoClass HELD = PseudoClass.getPseudoClass("held");
+    private static final PseudoClass ACTIVE_TAB = PseudoClass.getPseudoClass("active-tab");
+    private static final PseudoClass ACTIVE_CHOICE = PseudoClass.getPseudoClass("active-choice");
 
     private final DefaultPalette palette;
     private final KeyBindings bindings;
     private final BattleKeyBindings battleBindings;
+    private final Runnable onBack;
     private final Consumer<Double> onScaleChanged;
 
-    private final Canvas samples = new Canvas(680, 84);
-    private final VBox settingsContent = new VBox(14);
-    private final VBox tabs = new VBox(4);
+    private final Canvas samples = new Canvas(TOP_SCREEN_W, TOP_SCREEN_H);
+    private final List<Button> tabButtons = new ArrayList<>();
+    private final List<Node> tabPanels = new ArrayList<>();
+    private final List<List<List<Control>>> tabFocusRows = new ArrayList<>();
+
     private final Map<GameAction, Button> keyButtons = new EnumMap<>(GameAction.class);
     private final Map<GameAction, Button> p1BattleButtons = new EnumMap<>(GameAction.class);
     private final Map<GameAction, Button> p2BattleButtons = new EnumMap<>(GameAction.class);
@@ -77,70 +140,169 @@ public class SettingsView extends BorderPane {
             GameAction.PAUSE, "일시정지",
             GameAction.QUIT, "종료");
 
-    private VBox displaySection;
-    private VBox gameSection;
-    private VBox keySection;
-    private VBox otherSection;
-    private List<VBox> sections = List.of();
-    private ScrollPane settingsScroll;
+    private StackPane screenStack;
+    private StackPane tabContentHost;
+    private ScrollPane keyScrollPane;
+    private ImageView shutterView;
 
-    // UI 즉시 동기화(refreshUi)용 컨트롤 참조
+    // UI 동기화용 컨트롤 참조
     private CheckBox colorblindCheck;
     private ComboBox<String> colorPresetCombo;
-    private ComboBox<String> scaleCombo;
-    private ComboBox<String> difficultyCombo;
+    private Button scaleSmallBtn;
+    private Button scaleNormalBtn;
+    private Button scaleLargeBtn;
+    private Button diffEasyBtn;
+    private Button diffNormalBtn;
+    private Button diffHardBtn;
     private CheckBox bugModeCheck;
     private ComboBox<String> keyPresetCombo;
     private CheckBox keyResetConfirmCheck;
     private CheckBox scoreResetConfirmCheck;
     private CheckBox allResetConfirmCheck;
+    private Slider volumeSlider;
+    private Label volumeValueLabel;
+    private ToggleButton muteToggle;
     private Label footerStatusLabel;
+    private Button backButton;
 
+    // 키보드 / 마우스 통합 포커스 상태
+    private int activeTab = 0;
+    private boolean inTabList = true;
+    private int focusRow = 0;
+    private int focusCol = 0;
+    private Node hoveredNode;
+
+    // 키 캡처 상태
     private GameAction capturingAction;
     private PlayerInput capturingBattleInput;
     private boolean suppressNextKeyRelease;
     private boolean syncingUi;
 
-    private int rowNumber;
+    // 블록 미리보기 드래그 상태
     private int selectedIndex = -1;
     private double lastX;
     private double lastY;
 
+    // 연출 리소스 (뉴스 속보 티커, 셔터 타임라인, 효과음 플레이어)
+    private AnimationTimer tickerTimer;
+    private Timeline shutterTimeline;
+    private MediaPlayer shutterPlayer;
+    private boolean stopped;
+
     public SettingsView(DefaultPalette palette, KeyBindings bindings, Runnable onBack) {
-        this(palette, bindings, new BattleKeyBindings(), onBack, ignored -> { });
+        this(palette, bindings, new BattleKeyBindings(), onBack, ignored -> { }, true);
     }
 
     public SettingsView(DefaultPalette palette, KeyBindings bindings, Runnable onBack,
                         Consumer<Double> onScaleChanged) {
-        this(palette, bindings, new BattleKeyBindings(), onBack, onScaleChanged);
+        this(palette, bindings, new BattleKeyBindings(), onBack, onScaleChanged, true);
     }
 
     public SettingsView(DefaultPalette palette, KeyBindings bindings, BattleKeyBindings battleBindings,
                         Runnable onBack, Consumer<Double> onScaleChanged) {
+        this(palette, bindings, battleBindings, onBack, onScaleChanged, true);
+    }
+
+    public SettingsView(DefaultPalette palette, KeyBindings bindings, BattleKeyBindings battleBindings,
+                        Runnable onBack, Consumer<Double> onScaleChanged, boolean playShutter) {
         this.palette = Objects.requireNonNull(palette, "palette");
         this.bindings = Objects.requireNonNull(bindings, "bindings");
         this.battleBindings = Objects.requireNonNull(battleBindings, "battleBindings");
+        this.onBack = Objects.requireNonNull(onBack, "onBack");
         this.onScaleChanged = onScaleChanged;
 
         getStylesheets().add(getClass().getResource("/com/tetr11s/css/settings.css").toExternalForm());
         getStyleClass().add("settings-view");
+        if (TERMINAL_FONT_FAMILY != null) {
+            setStyle("-fx-font-family: '" + TERMINAL_FONT_FAMILY + "', 'Gulim', 'Malgun Gothic';");
+        }
+
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);
         setMaxSize(BASE_WIDTH, BASE_HEIGHT);
-        setPadding(new Insets(10, 14, 10, 14));
-        setTop(createPreview());
-        setCenter(createMainArea());
-        setBottom(createFooter(onBack));
+        setClip(new Rectangle(BASE_WIDTH, BASE_HEIGHT));
+        setFocusTraversable(true);
 
-        // 키 입력 캡처는 캡처링 단계(EventFilter)에서 가로채어 ScrollPane 방향키/Button Space·Enter 충돌을 막는다.
+        buildSceneLayers(playShutter);
+
+        // 1) 키 입력 캡처 최우선 필터 (키 변경 대기 중일 때 모든 키 가로채기)
         addEventFilter(KeyEvent.KEY_PRESSED, this::handleCapturingKeyPressed);
         addEventFilter(KeyEvent.KEY_RELEASED, this::handleCapturingKeyReleased);
+        // 2) 방향키 / Enter / Esc 터미널 네비게이션
+        addEventFilter(KeyEvent.KEY_PRESSED, this::handleTerminalNavigation);
 
+        switchTab(0, true);
         refreshUi();
+
+        if (playShutter) {
+            startShutterOpenSequence();
+        }
     }
 
-    // borderpane top: 테트로미노 7종 1줄 미리보기 영역
-    private VBox createPreview() {
+    private void buildSceneLayers(boolean playShutter) {
+        // 1. 기본 배경 + CRT 내부 UI 레이어
+        Pane uiLayer = new Pane();
+        uiLayer.getStyleClass().add("crt-ui-layer");
+        uiLayer.setPrefSize(BASE_WIDTH, BASE_HEIGHT);
+        uiLayer.setMinSize(BASE_WIDTH, BASE_HEIGHT);
+        uiLayer.setMaxSize(BASE_WIDTH, BASE_HEIGHT);
+
+        StackPane topSlot = createTopPreviewSlot();
+        topSlot.setLayoutX(TOP_SCREEN_X);
+        topSlot.setLayoutY(TOP_SCREEN_Y);
+
+        BorderPane bottomTerminal = createBottomTerminal();
+        bottomTerminal.setLayoutX(BOT_SCREEN_X);
+        bottomTerminal.setLayoutY(BOT_SCREEN_Y);
+
+        uiLayer.getChildren().addAll(topSlot, bottomTerminal);
+
+        // 2. CRT 도트/스캔라인 + 모니터 유리 발광닷지 + 오버레이 합성 스택
+        screenStack = new StackPane();
+        screenStack.setPrefSize(BASE_WIDTH, BASE_HEIGHT);
+        screenStack.setMinSize(BASE_WIDTH, BASE_HEIGHT);
+        screenStack.setMaxSize(BASE_WIDTH, BASE_HEIGHT);
+        screenStack.getChildren().add(uiLayer);
+
+        if (IMG_CRT != null) {
+            // 클립스튜디오 선명한 라이트(7%)와 유사한 미세 CRT 도트/스캔라인 질감
+            ImageView crtView = createOverlayImageView(IMG_CRT, BlendMode.HARD_LIGHT, 0.12);
+            screenStack.getChildren().add(crtView);
+        }
+        if (IMG_MON != null) {
+            // 클립스튜디오 발광 닷지 100% -> 오버레이 100% 차례로 합성
+            ImageView monDodge = createOverlayImageView(IMG_MON, BlendMode.COLOR_DODGE, 1.0);
+            ImageView monOverlay = createOverlayImageView(IMG_MON, BlendMode.OVERLAY, 1.0);
+            screenStack.getChildren().addAll(monDodge, monOverlay);
+        }
+
+        getChildren().add(screenStack);
+
+        // 3. 최상단 철판 셔터 레이어
+        if (IMG_SHUTTER != null) {
+            shutterView = new ImageView(IMG_SHUTTER);
+            shutterView.setFitWidth(BASE_WIDTH);
+            shutterView.setFitHeight(BASE_HEIGHT);
+            shutterView.setPreserveRatio(false);
+            shutterView.setVisible(playShutter);
+            shutterView.setMouseTransparent(!playShutter);
+            getChildren().add(shutterView);
+        }
+    }
+
+    private static ImageView createOverlayImageView(Image image, BlendMode mode, double opacity) {
+        ImageView view = new ImageView(image);
+        view.setFitWidth(BASE_WIDTH);
+        view.setFitHeight(BASE_HEIGHT);
+        view.setPreserveRatio(false);
+        view.setMouseTransparent(true);
+        view.setBlendMode(mode);
+        view.setOpacity(opacity);
+        return view;
+    }
+
+    // 상단 CRT 슬롯: 테트로미노 7종 미리보기 (영역 밖으로 절대 빠져나가지 않도록 클리핑)
+    private StackPane createTopPreviewSlot() {
         samples.getStyleClass().add("tetromino-preview");
         samples.setOnMousePressed(this::selectSample);
         samples.setOnMouseDragged(this::adjustSelectedColor);
@@ -155,115 +317,133 @@ public class SettingsView extends BorderPane {
             refreshUi();
         });
 
-        Label guideLabel = new Label("블럭을 클릭 후 좌우 드래그: 색조  ·  상하 드래그: 명도  ·  휠 스크롤: 채도");
-        guideLabel.getStyleClass().add("preview-guide-label");
+        StackPane slot = new StackPane(samples);
+        slot.setPrefSize(TOP_SCREEN_W, TOP_SCREEN_H);
+        slot.setMinSize(TOP_SCREEN_W, TOP_SCREEN_H);
+        slot.setMaxSize(TOP_SCREEN_W, TOP_SCREEN_H);
 
-        VBox previewBox = new VBox(4, samples, guideLabel);
-        previewBox.setAlignment(Pos.CENTER);
-        BorderPane.setAlignment(previewBox, Pos.CENTER);
-        return previewBox;
+        Rectangle clip = new Rectangle(TOP_SCREEN_W, TOP_SCREEN_H);
+        clip.setArcWidth(14);
+        clip.setArcHeight(14);
+        slot.setClip(clip);
+        return slot;
     }
 
-    // borderpane center: 고정폭 왼쪽 탭과 오른쪽 스크롤 영역
+    // 하단 CRT 터미널 전체 (왼쪽 5탭 + 오른쪽 선택 탭 내용 + 하단 뉴스속보 티커 + 안내문구/돌아가기)
+    private BorderPane createBottomTerminal() {
+        BorderPane terminal = new BorderPane();
+        terminal.getStyleClass().add("crt-terminal");
+        terminal.setPrefSize(BOT_SCREEN_W, BOT_SCREEN_H);
+        terminal.setMinSize(BOT_SCREEN_W, BOT_SCREEN_H);
+        terminal.setMaxSize(BOT_SCREEN_W, BOT_SCREEN_H);
+        terminal.setPadding(new Insets(14, 16, 10, 16));
+
+        Rectangle clip = new Rectangle(BOT_SCREEN_W, BOT_SCREEN_H);
+        clip.setArcWidth(22);
+        clip.setArcHeight(22);
+        terminal.setClip(clip);
+
+        // 아주 약한 어안렌즈(배럴 굴곡) 적용
+        terminal.setEffect(createSubtleFisheyeEffect(BOT_SCREEN_W, BOT_SCREEN_H));
+
+        terminal.setCenter(createMainArea());
+        terminal.setBottom(createBottomBar());
+        return terminal;
+    }
+
+    private static DisplacementMap createSubtleFisheyeEffect(double width, double height) {
+        int mapW = Math.max(64, (int) Math.round(width / 4.0));
+        int mapH = Math.max(48, (int) Math.round(height / 4.0));
+        FloatMap floatMap = new FloatMap(mapW, mapH);
+        for (int y = 0; y < mapH; y++) {
+            double ny = (y / (mapH - 1.0)) * 2.0 - 1.0;
+            for (int x = 0; x < mapW; x++) {
+                double nx = (x / (mapW - 1.0)) * 2.0 - 1.0;
+                double r2 = nx * nx + ny * ny;
+                // 미세한 CRT 브라운관 볼록 굴곡 (가장자리 기준 약 3~4px)
+                double dx = (nx * FISHEYE_STRENGTH * r2) * 0.5;
+                double dy = (ny * FISHEYE_STRENGTH * r2) * 0.5;
+                floatMap.setSamples(x, y, (float) dx, (float) dy);
+            }
+        }
+        DisplacementMap map = new DisplacementMap(floatMap);
+        map.setScaleX(1.0);
+        map.setScaleY(1.0);
+        map.setWrap(false);
+        return map;
+    }
+
     private HBox createMainArea() {
+        VBox tabColumn = new VBox(2);
+        tabColumn.getStyleClass().add("settings-tabs");
+        tabColumn.setAlignment(Pos.TOP_CENTER);
+        tabColumn.setMinWidth(TAB_COLUMN_WIDTH);
+        tabColumn.setPrefWidth(TAB_COLUMN_WIDTH);
+        tabColumn.setMaxWidth(TAB_COLUMN_WIDTH);
+
         for (int i = 0; i < TAB_NAMES.length; i++) {
             int tabIndex = i;
             Button tab = new Button(TAB_NAMES[i]);
             tab.getStyleClass().add("settings-tab");
-            tab.setMinWidth(TAB_COLUMN_WIDTH);
-            tab.setPrefWidth(TAB_COLUMN_WIDTH);
+            tab.setFocusTraversable(false);
             tab.setMaxWidth(Double.MAX_VALUE);
-            tab.setMinHeight(44);
-            tab.setOnAction(event -> jumpTo(tabIndex));
-            tabs.getChildren().add(tab);
+            tab.setOnAction(event -> {
+                switchTab(tabIndex, true);
+                requestFocus();
+            });
+            attachHoverHighlight(tab);
+            tabButtons.add(tab);
+            tabColumn.getChildren().add(tab);
+
+            if (i < TAB_NAMES.length - 1) {
+                Label divider = new Label("---");
+                divider.getStyleClass().add("tab-divider");
+                tabColumn.getChildren().add(divider);
+            }
         }
-        tabs.getStyleClass().add("settings-tabs");
-        tabs.setMinWidth(TAB_COLUMN_WIDTH);
-        tabs.setPrefWidth(TAB_COLUMN_WIDTH);
-        tabs.setMaxWidth(TAB_COLUMN_WIDTH);
-        tabs.setFillWidth(true);
 
-        rowNumber = 0;
-        displaySection = createDisplaySection();
-        gameSection = createGameSection();
-        keySection = createKeySection();
-        otherSection = createOtherSection();
-        sections = List.of(displaySection, gameSection, keySection, otherSection);
+        // 각 탭 패널 및 해당 탭의 키보드 포커스 행 목록 구성
+        tabPanels.clear();
+        tabFocusRows.clear();
 
-        settingsContent.getChildren().setAll(sections);
-        settingsContent.getStyleClass().add("settings-content");
-        settingsContent.setFillWidth(true);
-        settingsContent.setMaxWidth(Double.MAX_VALUE);
+        List<List<Control>> displayRows = new ArrayList<>();
+        tabPanels.add(createDisplayTab(displayRows));
+        tabFocusRows.add(displayRows);
 
-        settingsScroll = new ScrollPane(settingsContent);
-        settingsScroll.setFitToWidth(true);
-        settingsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        settingsScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        settingsScroll.getStyleClass().add("settings-scroll");
-        settingsScroll.setMinWidth(0);
-        HBox.setHgrow(settingsScroll, Priority.ALWAYS);
+        List<List<Control>> gameRows = new ArrayList<>();
+        tabPanels.add(createGameTab(gameRows));
+        tabFocusRows.add(gameRows);
 
-        // 스크롤 이동 시 현재 위치에 해당하는 탭을 자동으로 강조한다
-        settingsScroll.vvalueProperty().addListener((obs, oldVal, newVal) -> syncActiveTabFromScroll());
+        List<List<Control>> keyRows = new ArrayList<>();
+        tabPanels.add(createKeyTab(keyRows));
+        tabFocusRows.add(keyRows);
 
-        HBox area = new HBox(12, tabs, settingsScroll);
+        List<List<Control>> otherRows = new ArrayList<>();
+        tabPanels.add(createOtherTab(otherRows));
+        tabFocusRows.add(otherRows);
+
+        List<List<Control>> creditRows = new ArrayList<>();
+        tabPanels.add(createCreditsTab());
+        tabFocusRows.add(creditRows);
+
+        tabContentHost = new StackPane();
+        tabContentHost.getStyleClass().add("tab-content-host");
+        tabContentHost.setAlignment(Pos.TOP_LEFT);
+        tabContentHost.setMinWidth(0);
+        tabContentHost.setMinHeight(0);
+        HBox.setHgrow(tabContentHost, Priority.ALWAYS);
+
+        HBox area = new HBox(16, tabColumn, tabContentHost);
         area.getStyleClass().add("settings-main");
-        selectTab(0);
+        area.setAlignment(Pos.TOP_LEFT);
         return area;
     }
 
-    private void selectTab(int index) {
-        for (int i = 0; i < tabs.getChildren().size(); i++) {
-            tabs.getChildren().get(i).pseudoClassStateChanged(SELECTED, i == index);
-        }
-    }
+    // 1. 디스플레이 탭
+    private VBox createDisplayTab(List<List<Control>> rows) {
+        VBox panel = tabPanel();
 
-    private void syncActiveTabFromScroll() {
-        if (settingsScroll == null || sections.isEmpty()) {
-            return;
-        }
-        double contentH = settingsScroll.getContent().getBoundsInLocal().getHeight();
-        double viewportH = settingsScroll.getViewportBounds().getHeight();
-        double range = contentH - viewportH;
-        if (range <= 0) {
-            selectTab(0);
-            return;
-        }
-        double topY = settingsScroll.getVvalue() * range + 24;
-        int active = 0;
-        for (int i = 0; i < sections.size(); i++) {
-            if (sections.get(i).getBoundsInParent().getMinY() <= topY) {
-                active = i;
-            }
-        }
-        if (settingsScroll.getVvalue() >= 0.99) {
-            active = sections.size() - 1;
-        }
-        selectTab(active);
-    }
-
-    // 설정 스크롤 점프하기
-    private void jumpTo(int index) {
-        selectTab(index);
-        if (settingsScroll == null || index < 0 || index >= sections.size()) {
-            return;
-        }
-        Node section = sections.get(index);
-        Platform.runLater(() -> {
-            double target = section.getBoundsInParent().getMinY();
-            double range = settingsScroll.getContent().getBoundsInLocal().getHeight()
-                    - settingsScroll.getViewportBounds().getHeight();
-            double v = range <= 0 ? 0.0 : clamp(target / range);
-            settingsScroll.setVvalue(v);
-            selectTab(index);
-        });
-    }
-
-    // 1. 디스플레이 섹션
-    private VBox createDisplaySection() {
-        VBox section = section("디스플레이");
-
-        colorblindCheck = checkBox("◆  블럭 설정색상 커스텀 사용");
+        colorblindCheck = terminalCheckBox("## 블럭 설정색상 커스텀 사용");
         colorblindCheck.setSelected(palette.isColorblindMode());
         colorblindCheck.setOnAction(event -> {
             if (syncingUi) {
@@ -273,7 +453,13 @@ public class SettingsView extends BorderPane {
             refreshUi();
             setFooterStatus(colorblindCheck.isSelected() ? "커스텀 블록 색상을 사용합니다." : "기본 표준 색상을 사용합니다.");
         });
-        section.getChildren().add(fullWidthRow(colorblindCheck, null));
+        registerControl(colorblindCheck, 0, rows.size(), 0);
+        rows.add(List.of(colorblindCheck));
+        panel.getChildren().add(colorblindCheck);
+
+        // 색맹 / 컬러 프리셋
+        VBox presetBlock = new VBox(6);
+        presetBlock.getChildren().add(headingLabel("## 색맹 / 컬러 프리셋"));
 
         colorPresetCombo = presetCombo(false);
         colorPresetCombo.setOnAction(event -> {
@@ -291,10 +477,10 @@ public class SettingsView extends BorderPane {
                 loadColorPreset(selected);
             }
         });
-        Button load = accentButton("불러오기");
-        Button overwrite = accentButton("덮어쓰기");
-        load.setOnAction(event -> loadColorPreset(currentComboText(colorPresetCombo)));
-        overwrite.setOnAction(event -> {
+        Button loadBtn = terminalButton("불러오기");
+        Button overwriteBtn = terminalButton("덮어쓰기");
+        loadBtn.setOnAction(event -> loadColorPreset(currentComboText(colorPresetCombo)));
+        overwriteBtn.setOnAction(event -> {
             String target = currentComboText(colorPresetCombo);
             if (saveColorPreset(target)) {
                 String normalized = normalizePresetName(target);
@@ -302,58 +488,63 @@ public class SettingsView extends BorderPane {
                 loadColorPreset(normalized);
             }
         });
-        section.getChildren().add(settingRow("◆  색맹/컬러 프리셋", colorPresetCombo,
-                buttonGroup(load, overwrite)));
+        int presetRowIdx = rows.size();
+        registerControl(colorPresetCombo, 0, presetRowIdx, 0);
+        registerControl(loadBtn, 0, presetRowIdx, 1);
+        registerControl(overwriteBtn, 0, presetRowIdx, 2);
+        rows.add(List.of(colorPresetCombo, loadBtn, overwriteBtn));
 
-        scaleCombo = new ComboBox<>();
-        scaleCombo.setEditable(false);
-        scaleCombo.setMaxWidth(Double.MAX_VALUE);
-        scaleCombo.getItems().addAll(
-                scaleLabel(0.75),
-                scaleLabel(1.0),
-                scaleLabel(1.25)
-        );
-        scaleCombo.getItems().addAll(resolutionPresetNames());
-        scaleCombo.setValue(scaleLabel(SettingsStore.loadScale()));
-        scaleCombo.setOnAction(event -> {
-            if (syncingUi || scaleCombo.getValue() == null) {
-                return;
-            }
-            loadScale(scaleCombo.getValue());
-        });
+        HBox presetRow = new HBox(10, colorPresetCombo, loadBtn, overwriteBtn);
+        presetRow.setAlignment(Pos.CENTER_LEFT);
+        presetBlock.getChildren().add(presetRow);
+        panel.getChildren().add(presetBlock);
 
-        Button scaleLoad = accentButton("적용");
-        scaleLoad.setOnAction(event -> loadScale(scaleCombo.getValue()));
-        section.getChildren().add(settingRow("◆  화면 해상도", scaleCombo, buttonGroup(scaleLoad)));
-        return section;
+        // 화면 해상도 (버튼화: 작게 * 보통 * 크게)
+        VBox scaleBlock = new VBox(6);
+        scaleBlock.getChildren().add(headingLabel("## 화면 해상도"));
+
+        scaleSmallBtn = choiceButton("작게", () -> applyScaleChoice(0.75, "작게"));
+        scaleNormalBtn = choiceButton("보통", () -> applyScaleChoice(1.0, "보통"));
+        scaleLargeBtn = choiceButton("크게", () -> applyScaleChoice(1.25, "크게"));
+
+        int scaleRowIdx = rows.size();
+        registerControl(scaleSmallBtn, 0, scaleRowIdx, 0);
+        registerControl(scaleNormalBtn, 0, scaleRowIdx, 1);
+        registerControl(scaleLargeBtn, 0, scaleRowIdx, 2);
+        rows.add(List.of(scaleSmallBtn, scaleNormalBtn, scaleLargeBtn));
+
+        HBox scaleRow = new HBox(8, scaleSmallBtn, starSeparator(), scaleNormalBtn, starSeparator(), scaleLargeBtn);
+        scaleRow.setAlignment(Pos.CENTER_LEFT);
+        scaleBlock.getChildren().add(scaleRow);
+        panel.getChildren().add(scaleBlock);
+
+        return panel;
     }
 
-    // 2. 게임 섹션
-    private VBox createGameSection() {
-        VBox section = section("게임");
+    // 2. 게임 탭
+    private VBox createGameTab(List<List<Control>> rows) {
+        VBox panel = tabPanel();
 
-        difficultyCombo = new ComboBox<>();
-        difficultyCombo.setMaxWidth(Double.MAX_VALUE);
-        for (Difficulty value : Difficulty.values()) {
-            difficultyCombo.getItems().add(value.displayName());
-        }
-        difficultyCombo.setValue(SettingsStore.loadDifficulty().displayName());
-        difficultyCombo.setOnAction(event -> {
-            if (syncingUi) {
-                return;
-            }
-            for (Difficulty value : Difficulty.values()) {
-                if (value.displayName().equals(difficultyCombo.getValue())) {
-                    SettingsStore.saveDifficulty(value);
-                    setFooterStatus("난이도를 " + value.displayName() + "로 저장했습니다.");
-                    break;
-                }
-            }
-            refreshUi();
-        });
-        section.getChildren().add(settingRow("◆  난이도", difficultyCombo, null));
+        VBox diffBlock = new VBox(6);
+        diffBlock.getChildren().add(headingLabel("## 난이도"));
 
-        bugModeCheck = checkBox("◇  템전 버그판 (4회 고정 후 다음 블록 아이템 등장)");
+        diffEasyBtn = choiceButton("EASY", () -> applyDifficultyChoice(Difficulty.EASY));
+        diffNormalBtn = choiceButton("NORMAL", () -> applyDifficultyChoice(Difficulty.NORMAL));
+        diffHardBtn = choiceButton("HARD", () -> applyDifficultyChoice(Difficulty.HARD));
+
+        int diffRowIdx = rows.size();
+        registerControl(diffEasyBtn, 1, diffRowIdx, 0);
+        registerControl(diffNormalBtn, 1, diffRowIdx, 1);
+        registerControl(diffHardBtn, 1, diffRowIdx, 2);
+        rows.add(List.of(diffEasyBtn, diffNormalBtn, diffHardBtn));
+
+        HBox diffRow = new HBox(8, diffEasyBtn, starSeparator(), diffNormalBtn, starSeparator(), diffHardBtn);
+        diffRow.setAlignment(Pos.CENTER_LEFT);
+        diffBlock.getChildren().add(diffRow);
+        panel.getChildren().add(diffBlock);
+
+        VBox bugBlock = new VBox(4);
+        bugModeCheck = terminalCheckBox("## 템전 버그판");
         bugModeCheck.setSelected(SettingsStore.loadItemBugMode());
         bugModeCheck.setOnAction(event -> {
             if (syncingUi) {
@@ -363,24 +554,34 @@ public class SettingsView extends BorderPane {
             refreshUi();
             setFooterStatus(bugModeCheck.isSelected() ? "아이템 버그판 모드를 켰습니다." : "아이템 버그판 모드를 껐습니다.");
         });
-        Label badge = new Label("테스트용");
-        badge.getStyleClass().add("hint-badge");
-        section.getChildren().add(fullWidthRow(bugModeCheck, badge));
-        return section;
+        registerControl(bugModeCheck, 1, rows.size(), 0);
+        rows.add(List.of(bugModeCheck));
+
+        Label bugHint = new Label("  (4회 고정 후 다음 블록 아이템 등장 · 테스트용)");
+        bugHint.getStyleClass().add("terminal-hint");
+        bugBlock.getChildren().addAll(bugModeCheck, bugHint);
+        panel.getChildren().add(bugBlock);
+
+        return panel;
     }
 
-    // 3. 키 설정 섹션 (싱글 + 로컬 2인 대전)
-    private VBox createKeySection() {
-        VBox section = section("키 설정");
+    // 3. 키 설정 탭 (싱글 + 로컬 2인 대전, 영역 이탈 방지를 위해 투명 스크롤 컨테이너 사용)
+    private ScrollPane createKeyTab(List<List<Control>> rows) {
+        VBox content = new VBox(8);
+        content.getStyleClass().add("key-tab-content");
+        content.setFillWidth(true);
 
-        // ----- 3-1. 싱글 플레이 키 설정 -----
-        section.getChildren().add(subsectionTitle("싱글 플레이 키 설정"));
+        // ----- 싱글 플레이 키 설정 -----
+        content.getChildren().add(sectionDivider("----싱글 플레이 키 설정----"));
 
+        Label presetLabel = headingLabel("## 키 프리셋");
         keyPresetCombo = presetCombo(true);
-        Button load = accentButton("불러오기");
-        Button overwrite = accentButton("덮어쓰기");
-        load.setOnAction(event -> loadKeyPreset(currentComboText(keyPresetCombo)));
-        overwrite.setOnAction(event -> {
+        keyPresetCombo.setMinWidth(116);
+        keyPresetCombo.setPrefWidth(128);
+        Button loadBtn = terminalButton("불러오기");
+        Button overwriteBtn = terminalButton("덮어쓰기");
+        loadBtn.setOnAction(event -> loadKeyPreset(currentComboText(keyPresetCombo)));
+        overwriteBtn.setOnAction(event -> {
             String target = currentComboText(keyPresetCombo);
             if (saveKeyPreset(target)) {
                 String normalized = normalizePresetName(target);
@@ -388,17 +589,34 @@ public class SettingsView extends BorderPane {
                 refreshUi();
             }
         });
-        section.getChildren().add(settingRow("◆  키 프리셋", keyPresetCombo, buttonGroup(load, overwrite)));
+        int presetRowIdx = rows.size();
+        registerControl(keyPresetCombo, 2, presetRowIdx, 0);
+        registerControl(loadBtn, 2, presetRowIdx, 1);
+        registerControl(overwriteBtn, 2, presetRowIdx, 2);
+        rows.add(List.of(keyPresetCombo, loadBtn, overwriteBtn));
+
+        HBox presetRow = new HBox(8, presetLabel, keyPresetCombo, loadBtn, overwriteBtn);
+        presetRow.setAlignment(Pos.CENTER_LEFT);
+        content.getChildren().add(presetRow);
 
         for (GameAction action : GameAction.values()) {
-            Button key = singleKeyButton(action);
-            section.getChildren().add(settingRow("  " + actionLabels.get(action), key, null));
+            Label label = new Label(actionLabels.get(action));
+            label.getStyleClass().add("key-action-label");
+            Button keyBtn = singleKeyButton(action);
+            registerControl(keyBtn, 2, rows.size(), 0);
+            rows.add(List.of(keyBtn));
+
+            HBox row = new HBox(10, label, keyBtn);
+            row.getStyleClass().add("key-setting-row");
+            row.setAlignment(Pos.CENTER_LEFT);
+            content.getChildren().add(row);
         }
 
-        keyResetConfirmCheck = checkBox("체크 후 초기화하면 저장된 키 프리셋도 함께 삭제");
-        Button resetSingle = dangerButton("싱글 키 초기화");
+        keyResetConfirmCheck = terminalCheckBox("프리셋 포함 삭제 확인");
+        Button resetSingle = terminalButton("싱글 키 초기화");
         resetSingle.setOnAction(event -> {
             if (!keyResetConfirmCheck.isSelected()) {
+                setFooterStatus("초기화 확인 체크박스를 먼저 선택하세요.");
                 showMessage("싱글 키 초기화", "초기화 체크박스를 먼저 선택하세요.");
                 return;
             }
@@ -412,46 +630,54 @@ public class SettingsView extends BorderPane {
             setFooterStatus("싱글 키와 키 프리셋을 기본값으로 초기화했습니다.");
             showMessage("싱글 키 초기화", "싱글 키와 키 프리셋을 초기화했습니다.");
         });
-        section.getChildren().add(fullWidthRow(keyResetConfirmCheck, buttonGroup(resetSingle)));
+        int singleResetIdx = rows.size();
+        registerControl(keyResetConfirmCheck, 2, singleResetIdx, 0);
+        registerControl(resetSingle, 2, singleResetIdx, 1);
+        rows.add(List.of(keyResetConfirmCheck, resetSingle));
 
-        // ----- 3-2. 로컬 2인 대전 키 설정 -----
-        section.getChildren().add(subsectionTitle("로컬 대전 키 설정 (중복 입력 시 자동 교환 · ESC는 일시정지/종료 전용)"));
+        HBox singleResetRow = new HBox(12, keyResetConfirmCheck, resetSingle);
+        singleResetRow.setAlignment(Pos.CENTER_LEFT);
+        singleResetRow.setPadding(new Insets(4, 0, 6, 0));
+        content.getChildren().add(singleResetRow);
+
+        // ----- 로컬 2인 대전 키 설정 -----
+        content.getChildren().add(sectionDivider("----로컬 대전 키 설정----"));
 
         Label actionHead = new Label("동작");
-        actionHead.getStyleClass().add("setting-label");
+        actionHead.getStyleClass().add("key-action-label");
         Label p1Head = new Label("PLAYER 1");
-        p1Head.getStyleClass().addAll("battle-column-header", "p1-header");
-        p1Head.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(p1Head, Priority.ALWAYS);
+        p1Head.getStyleClass().add("battle-column-header");
+        p1Head.setMinWidth(104);
+        p1Head.setPrefWidth(104);
         Label p2Head = new Label("PLAYER 2");
-        p2Head.getStyleClass().addAll("battle-column-header", "p2-header");
-        p2Head.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(p2Head, Priority.ALWAYS);
+        p2Head.getStyleClass().add("battle-column-header");
+        p2Head.setMinWidth(104);
+        p2Head.setPrefWidth(104);
 
         HBox headerRow = new HBox(10, actionHead, p1Head, p2Head);
-        headerRow.getStyleClass().addAll("setting-row", "battle-header-row");
         headerRow.setAlignment(Pos.CENTER_LEFT);
-        section.getChildren().add(headerRow);
+        content.getChildren().add(headerRow);
 
         for (GameAction action : BattleKeyBindings.BATTLE_ACTIONS) {
-            Label label = new Label("  " + actionLabels.get(action));
-            label.getStyleClass().add("setting-label");
+            Label label = new Label(actionLabels.get(action));
+            label.getStyleClass().add("key-action-label");
 
             Button p1Btn = battleKeyButton(1, action);
             Button p2Btn = battleKeyButton(2, action);
-            HBox.setHgrow(p1Btn, Priority.ALWAYS);
-            HBox.setHgrow(p2Btn, Priority.ALWAYS);
+            int rowIdx = rows.size();
+            registerControl(p1Btn, 2, rowIdx, 0);
+            registerControl(p2Btn, 2, rowIdx, 1);
+            rows.add(List.of(p1Btn, p2Btn));
 
             HBox row = new HBox(10, label, p1Btn, p2Btn);
-            row.getStyleClass().addAll("setting-row", rowNumber++ % 2 == 0 ? "stripe-light" : "stripe-dark");
+            row.getStyleClass().add("key-setting-row");
             row.setAlignment(Pos.CENTER_LEFT);
-            section.getChildren().add(row);
+            content.getChildren().add(row);
         }
 
-        Label battleResetHint = new Label("기본값: P1 (W/A/S/D + Space)  ·  P2 (방향키 + Enter)");
-        battleResetHint.getStyleClass().add("inline-hint");
-        battleResetHint.setWrapText(true);
-        Button resetBattle = dangerButton("대전 키 초기화");
+        Label battleHint = new Label("기본: P1(WASD+Space) · P2(방향키+Enter)");
+        battleHint.getStyleClass().add("terminal-hint");
+        Button resetBattle = terminalButton("대전 키 초기화");
         resetBattle.setOnAction(event -> {
             clearCaptureState();
             battleBindings.resetToDefault();
@@ -459,19 +685,96 @@ public class SettingsView extends BorderPane {
             refreshUi();
             setFooterStatus("로컬 대전 키(P1/P2)를 기본값으로 초기화했습니다.");
         });
-        section.getChildren().add(fullWidthRow(battleResetHint, buttonGroup(resetBattle)));
+        registerControl(resetBattle, 2, rows.size(), 0);
+        rows.add(List.of(resetBattle));
 
-        return section;
+        HBox battleResetRow = new HBox(10, battleHint, resetBattle);
+        battleResetRow.setAlignment(Pos.CENTER_LEFT);
+        battleResetRow.setPadding(new Insets(4, 0, 8, 0));
+        content.getChildren().add(battleResetRow);
+
+        keyScrollPane = new ScrollPane(content);
+        keyScrollPane.getStyleClass().add("terminal-scroll");
+        keyScrollPane.setFitToWidth(true);
+        keyScrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        keyScrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        keyScrollPane.setFocusTraversable(false);
+        keyScrollPane.setMaxHeight(332);
+        keyScrollPane.setPrefHeight(332);
+        return keyScrollPane;
     }
 
-    // 4. 기타 섹션 (기록 초기화 / 전체 초기화 / 소리)
-    private VBox createOtherSection() {
-        VBox section = section("기타");
+    // 4. 기타 탭 (소리 / 기록 초기화 / 전체 초기화)
+    private VBox createOtherTab(List<List<Control>> rows) {
+        VBox panel = tabPanel();
 
-        scoreResetConfirmCheck = checkBox("일반·아이템 모든 난이도의 스코어보드 기록 삭제");
-        Button resetScores = dangerButton("기록 초기화");
+        // 소리
+        VBox soundBlock = new VBox(6);
+        soundBlock.getChildren().add(headingLabel("## 소리"));
+
+        volumeSlider = new Slider(0, 100, SettingsStore.loadBgmVolume() * 100.0);
+        volumeSlider.getStyleClass().add("terminal-slider");
+        volumeSlider.setFocusTraversable(false);
+        volumeSlider.setPrefWidth(210);
+        volumeSlider.setMaxWidth(210);
+
+        volumeValueLabel = new Label();
+        volumeValueLabel.getStyleClass().add("volume-value-label");
+
+        volumeSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+            if (syncingUi) {
+                return;
+            }
+            double ratio = newVal.doubleValue() / 100.0;
+            updateVolumeLabel(ratio);
+            if (volumeSlider.isValueChanging()) {
+                BgmManager.previewVolume(ratio);
+            } else {
+                BgmManager.setVolume(ratio);
+                setFooterStatus("배경음악 크기를 " + Math.round(newVal.doubleValue()) + "%로 저장했습니다.");
+            }
+        });
+        volumeSlider.valueChangingProperty().addListener((obs, wasChanging, isChanging) -> {
+            if (!syncingUi && wasChanging && !isChanging) {
+                double ratio = volumeSlider.getValue() / 100.0;
+                BgmManager.setVolume(ratio);
+                setFooterStatus("배경음악 크기를 " + Math.round(volumeSlider.getValue()) + "%로 저장했습니다.");
+            }
+        });
+
+        muteToggle = new ToggleButton();
+        muteToggle.getStyleClass().add("terminal-button");
+        muteToggle.setFocusTraversable(false);
+        muteToggle.setMinWidth(Region.USE_PREF_SIZE);
+        muteToggle.setOnAction(event -> {
+            if (syncingUi) {
+                return;
+            }
+            boolean muted = muteToggle.isSelected();
+            BgmManager.setMuted(muted);
+            updateMuteVisual(muted);
+            setFooterStatus(muted ? "배경음악을 음소거했습니다." : "배경음악 음소거를 해제했습니다.");
+        });
+
+        int soundRowIdx = rows.size();
+        registerControl(volumeSlider, 3, soundRowIdx, 0);
+        registerControl(muteToggle, 3, soundRowIdx, 1);
+        rows.add(List.of(volumeSlider, muteToggle));
+
+        HBox soundRow = new HBox(10, volumeSlider, volumeValueLabel, muteToggle);
+        soundRow.setAlignment(Pos.CENTER_LEFT);
+        soundBlock.getChildren().add(soundRow);
+        panel.getChildren().add(soundBlock);
+
+        // 기록 초기화
+        VBox scoreResetBlock = new VBox(6);
+        scoreResetBlock.getChildren().add(headingLabel("## 기록 초기화"));
+
+        scoreResetConfirmCheck = terminalCheckBox("모든 난이도 기록 삭제 확인");
+        Button resetScores = terminalButton("기록 초기화");
         resetScores.setOnAction(event -> {
             if (!scoreResetConfirmCheck.isSelected()) {
+                setFooterStatus("기록 삭제 확인 체크박스를 먼저 선택하세요.");
                 showMessage("기록 초기화", "기록 삭제 확인 체크박스를 먼저 선택하세요.");
                 return;
             }
@@ -486,17 +789,31 @@ public class SettingsView extends BorderPane {
             setFooterStatus("모든 난이도의 스코어보드 기록을 초기화했습니다.");
             showMessage("기록 초기화", "일반 및 아이템 모드의 스코어보드 기록을 모두 초기화했습니다.");
         });
-        section.getChildren().add(settingRow("◆  기록 초기화", scoreResetConfirmCheck, buttonGroup(resetScores)));
+        int scoreRowIdx = rows.size();
+        registerControl(scoreResetConfirmCheck, 3, scoreRowIdx, 0);
+        registerControl(resetScores, 3, scoreRowIdx, 1);
+        rows.add(List.of(scoreResetConfirmCheck, resetScores));
 
-        allResetConfirmCheck = checkBox("설정·프리셋·키(싱글/대전)·팔레트·기록 모두 초기화");
-        Button resetAll = dangerButton("전체 초기화");
+        HBox scoreRow = new HBox(12, scoreResetConfirmCheck, resetScores);
+        scoreRow.setAlignment(Pos.CENTER_LEFT);
+        scoreResetBlock.getChildren().add(scoreRow);
+        panel.getChildren().add(scoreResetBlock);
+
+        // 전체 초기화
+        VBox allResetBlock = new VBox(6);
+        allResetBlock.getChildren().add(headingLabel("## 전체 초기화"));
+
+        allResetConfirmCheck = terminalCheckBox("설정·키·팔레트·기록 초기화 확인");
+        Button resetAll = terminalButton("전체 초기화");
         resetAll.setOnAction(event -> {
             if (!allResetConfirmCheck.isSelected()) {
+                setFooterStatus("전체 초기화 확인 체크박스를 먼저 선택하세요.");
                 showMessage("전체 초기화", "전체 초기화 체크박스를 먼저 선택하세요.");
                 return;
             }
             clearCaptureState();
             SettingsStore.delete();
+            BgmManager.syncFromStore();
             palette.resetAll();
             bindings.resetToDefault();
             bindings.saveActive();
@@ -515,21 +832,560 @@ public class SettingsView extends BorderPane {
             colorPresetCombo.setValue(null);
             keyPresetCombo.setValue(null);
             refreshUi();
+            setFooterStatus("모든 설정과 기록을 기본값으로 초기화했습니다.");
             showMessage("전체 초기화", "설정, 프리셋, 키, 팔레트, 스코어보드를 모두 초기화했습니다.");
             if (onScaleChanged != null) {
                 onScaleChanged.accept(1.0);
             }
         });
-        section.getChildren().add(settingRow("◆  전체 초기화", allResetConfirmCheck, buttonGroup(resetAll)));
+        int allRowIdx = rows.size();
+        registerControl(allResetConfirmCheck, 3, allRowIdx, 0);
+        registerControl(resetAll, 3, allRowIdx, 1);
+        rows.add(List.of(allResetConfirmCheck, resetAll));
 
-        Label soundHint = new Label("추가 예정");
-        soundHint.getStyleClass().add("inline-hint");
-        section.getChildren().add(settingRow("◆  소리", soundHint, null));
-        return section;
+        HBox allRow = new HBox(12, allResetConfirmCheck, resetAll);
+        allRow.setAlignment(Pos.CENTER_LEFT);
+        allResetBlock.getChildren().add(allRow);
+        panel.getChildren().add(allResetBlock);
+
+        return panel;
+    }
+
+    // 5. 크레딧 탭
+    private VBox createCreditsTab() {
+        VBox box = new VBox(14);
+        box.getStyleClass().add("credits-tab");
+        box.setAlignment(Pos.TOP_CENTER);
+        box.setPadding(new Insets(10, 12, 0, 12));
+        box.setMaxWidth(Double.MAX_VALUE);
+
+        VBox devGroup = new VBox(4,
+                creditHeading("----개발----"),
+                creditLine("gariyong"),
+                creditLine("leftBase     YEYE35"));
+        devGroup.setAlignment(Pos.CENTER);
+
+        VBox designGroup = new VBox(4,
+                creditHeading("----디자인----"),
+                creditLine("leftBase"));
+        designGroup.setAlignment(Pos.CENTER);
+
+        VBox musicGroup = new VBox(4,
+                creditHeading("----음악----"),
+                creditLine("Patrick de Arteaga"));
+        musicGroup.setAlignment(Pos.CENTER);
+
+        box.getChildren().addAll(devGroup, designGroup, musicGroup);
+        return box;
+    }
+
+    private VBox createBottomBar() {
+        Pane tickerPane = createNewsTicker();
+
+        footerStatusLabel = new Label("모든 설정 변경 사항은 자동으로 저장됩니다.");
+        footerStatusLabel.getStyleClass().add("footer-status");
+        footerStatusLabel.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(footerStatusLabel, Priority.ALWAYS);
+
+        backButton = terminalButton("돌아가기");
+        backButton.getStyleClass().add("back-button");
+        backButton.setOnAction(event -> {
+            stop();
+            onBack.run();
+        });
+        attachHoverHighlight(backButton);
+        backButton.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            inTabList = false;
+            focusRow = tabFocusRows.get(activeTab).size();
+            focusCol = 0;
+            updateFocusHighlights();
+        });
+
+        HBox footerRow = new HBox(12, footerStatusLabel, backButton);
+        footerRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox bottom = new VBox(4, tickerPane, footerRow);
+        bottom.setPadding(new Insets(6, 0, 0, 0));
+        return bottom;
+    }
+
+    // 안내문구·돌아가기 윗라인의 뉴스 속보식 왼쪽 흐름 안내 바
+    private Pane createNewsTicker() {
+        double tickerWidth = BOT_SCREEN_W - 32;
+        double tickerHeight = 20;
+
+        Pane tickerPane = new Pane();
+        tickerPane.getStyleClass().add("news-ticker-bar");
+        tickerPane.setPrefSize(tickerWidth, tickerHeight);
+        tickerPane.setMinSize(tickerWidth, tickerHeight);
+        tickerPane.setMaxSize(tickerWidth, tickerHeight);
+        tickerPane.setClip(new Rectangle(tickerWidth, tickerHeight));
+
+        Label labelA = new Label(TICKER_TEXT);
+        labelA.getStyleClass().add("news-ticker-label");
+        labelA.setLayoutY(1);
+
+        Label labelB = new Label(TICKER_TEXT);
+        labelB.getStyleClass().add("news-ticker-label");
+        labelB.setLayoutY(1);
+
+        tickerPane.getChildren().addAll(labelA, labelB);
+
+        final double[] offset = {0.0};
+        final long[] lastNanos = {0L};
+        tickerTimer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (stopped) {
+                    return;
+                }
+                double textWidth = labelA.getLayoutBounds().getWidth();
+                if (textWidth <= 1.0) {
+                    textWidth = 540.0;
+                }
+                if (lastNanos[0] == 0L) {
+                    lastNanos[0] = now;
+                    labelA.setLayoutX(0);
+                    labelB.setLayoutX(textWidth);
+                    return;
+                }
+                double dt = Math.min((now - lastNanos[0]) / 1_000_000_000.0, 0.05);
+                lastNanos[0] = now;
+                offset[0] = (offset[0] + TICKER_SPEED_PX_PER_SEC * dt) % textWidth;
+                labelA.setLayoutX(-offset[0]);
+                labelB.setLayoutX(textWidth - offset[0]);
+            }
+        };
+        tickerTimer.start();
+        return tickerPane;
+    }
+
+    // 셔터 오픈 애니메이션 + 효과음(6초 파일의 2초 지점부터 재생)
+    private void startShutterOpenSequence() {
+        playShutterSoundFromTwoSeconds();
+
+        if (shutterView == null) {
+            return;
+        }
+        shutterView.setVisible(true);
+        shutterView.setMouseTransparent(false);
+        shutterView.setTranslateX(0);
+        shutterView.setTranslateY(0);
+
+        Interpolator heavySlide = Interpolator.SPLINE(0.32, 0.04, 0.22, 1.0);
+        shutterTimeline = new Timeline(
+                new KeyFrame(Duration.ZERO,
+                        new KeyValue(shutterView.translateYProperty(), 0),
+                        new KeyValue(shutterView.translateXProperty(), 0),
+                        new KeyValue(screenStack.translateYProperty(), 0)),
+                new KeyFrame(Duration.millis(110),
+                        new KeyValue(shutterView.translateYProperty(), -4),
+                        new KeyValue(shutterView.translateXProperty(), -1.2)),
+                new KeyFrame(Duration.millis(260),
+                        new KeyValue(shutterView.translateXProperty(), 1.4)),
+                new KeyFrame(Duration.millis(430),
+                        new KeyValue(shutterView.translateXProperty(), -1.1)),
+                new KeyFrame(Duration.millis(620),
+                        new KeyValue(shutterView.translateXProperty(), 1.0)),
+                new KeyFrame(Duration.millis(820),
+                        new KeyValue(shutterView.translateYProperty(), -BASE_HEIGHT, heavySlide),
+                        new KeyValue(shutterView.translateXProperty(), 0),
+                        new KeyValue(screenStack.translateYProperty(), 0)),
+                // 셔터가 끝까지 올라가며 '텅' 걸리는 미세 반동
+                new KeyFrame(Duration.millis(870),
+                        new KeyValue(screenStack.translateYProperty(), 2.8, Interpolator.EASE_OUT)),
+                new KeyFrame(Duration.millis(960),
+                        new KeyValue(screenStack.translateYProperty(), 0, Interpolator.EASE_IN))
+        );
+        shutterTimeline.setOnFinished(event -> {
+            if (shutterView != null) {
+                shutterView.setVisible(false);
+                shutterView.setMouseTransparent(true);
+            }
+            screenStack.setTranslateY(0);
+        });
+        shutterTimeline.play();
+    }
+
+    private void playShutterSoundFromTwoSeconds() {
+        if (BgmManager.isMuted()) {
+            return;
+        }
+        URL url = getClass().getResource(SHUTTER_SFX_RESOURCE);
+        if (url == null) {
+            return;
+        }
+        try {
+            Media media = new Media(url.toExternalForm());
+            MediaPlayer created = new MediaPlayer(media);
+            Duration startAt = Duration.seconds(2.0);
+            created.setStartTime(startAt);
+            double vol = Math.max(0.25, BgmManager.getVolume());
+            created.setVolume(Math.min(1.0, vol));
+            created.setOnReady(() -> {
+                if (stopped) {
+                    disposeShutterAudio();
+                    return;
+                }
+                created.seek(startAt);
+                created.play();
+            });
+            created.setOnEndOfMedia(this::disposeShutterAudio);
+            created.setOnError(this::disposeShutterAudio);
+            shutterPlayer = created;
+        } catch (RuntimeException ignored) {
+            // 오디오 장치가 없는 환경에서도 설정 화면은 정상 표시한다.
+        }
+    }
+
+    private void disposeShutterAudio() {
+        if (shutterPlayer != null) {
+            try {
+                shutterPlayer.stop();
+                shutterPlayer.dispose();
+            } catch (RuntimeException ignored) {
+            }
+            shutterPlayer = null;
+        }
+    }
+
+    /** 설정 화면을 벗어날 때 타이머·셔터 연출·효과음을 정리한다. */
+    public void stop() {
+        stopped = true;
+        if (tickerTimer != null) {
+            tickerTimer.stop();
+            tickerTimer = null;
+        }
+        if (shutterTimeline != null) {
+            shutterTimeline.stop();
+            shutterTimeline = null;
+        }
+        disposeShutterAudio();
+    }
+
+    // ----- 탭 전환 및 키보드/마우스 통합 포커스 제어 -----
+
+    private void switchTab(int index, boolean focusTabColumn) {
+        int clamped = Math.floorMod(index, TAB_NAMES.length);
+        activeTab = clamped;
+        inTabList = focusTabColumn;
+        focusRow = 0;
+        focusCol = 0;
+        tabContentHost.getChildren().setAll(tabPanels.get(activeTab));
+        if (activeTab == 2 && keyScrollPane != null) {
+            keyScrollPane.setVvalue(0);
+        }
+        updateFocusHighlights();
+    }
+
+    private int totalRowsInActiveTab() {
+        // 탭 내부 컨트롤 행 + 최하단 '돌아가기' 1행
+        return tabFocusRows.get(activeTab).size() + 1;
+    }
+
+    private List<Control> controlsAtRow(int row) {
+        List<List<Control>> rows = tabFocusRows.get(activeTab);
+        if (row >= 0 && row < rows.size()) {
+            return rows.get(row);
+        }
+        return List.of(backButton);
+    }
+
+    private Control currentFocusedControl() {
+        if (inTabList) {
+            return tabButtons.get(activeTab);
+        }
+        List<Control> row = controlsAtRow(focusRow);
+        int col = Math.max(0, Math.min(focusCol, row.size() - 1));
+        return row.get(col);
+    }
+
+    private void updateFocusHighlights() {
+        Node keyboardTarget = currentFocusedControl();
+        Node highlightTarget = hoveredNode != null ? hoveredNode : keyboardTarget;
+
+        for (int i = 0; i < tabButtons.size(); i++) {
+            Button tab = tabButtons.get(i);
+            tab.pseudoClassStateChanged(ACTIVE_TAB, i == activeTab);
+            boolean isHeld = (tab == highlightTarget) || (hoveredNode == null && inTabList && i == activeTab);
+            tab.pseudoClassStateChanged(HELD, isHeld);
+        }
+
+        for (List<List<Control>> rows : tabFocusRows) {
+            for (List<Control> row : rows) {
+                for (Control control : row) {
+                    control.pseudoClassStateChanged(HELD, control == highlightTarget);
+                }
+            }
+        }
+        if (backButton != null) {
+            backButton.pseudoClassStateChanged(HELD, backButton == highlightTarget);
+        }
+    }
+
+    private void attachHoverHighlight(Node node) {
+        node.setOnMouseEntered(event -> {
+            hoveredNode = node;
+            updateFocusHighlights();
+        });
+        node.setOnMouseExited(event -> {
+            if (hoveredNode == node) {
+                hoveredNode = null;
+                updateFocusHighlights();
+            }
+        });
+    }
+
+    private void registerControl(Control control, int tabIndex, int rowIdx, int colIdx) {
+        attachHoverHighlight(control);
+        control.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+            activeTab = tabIndex;
+            inTabList = false;
+            focusRow = rowIdx;
+            focusCol = colIdx;
+            updateFocusHighlights();
+        });
+    }
+
+    private void handleTerminalNavigation(KeyEvent event) {
+        if (capturingAction != null || capturingBattleInput != null) {
+            return;
+        }
+        KeyCode code = event.getCode();
+
+        // ComboBox 팝업이 열려 있으면 기본 드롭다운 선택 조작을 유지한다
+        if (isAnyComboShowing()) {
+            if (code == KeyCode.ESCAPE) {
+                hideAllCombos();
+                requestFocus();
+                event.consume();
+            }
+            return;
+        }
+
+        // Editable ComboBox 텍스트 입력 중일 때: 좌우/타이핑 유지, Enter/Esc/상하로 빠져나오기
+        ComboBox<String> editingCombo = focusedComboEditor();
+        if (editingCombo != null) {
+            if (code == KeyCode.ESCAPE || code == KeyCode.ENTER) {
+                requestFocus();
+                updateFocusHighlights();
+                event.consume();
+            } else if (code == KeyCode.UP || code == KeyCode.DOWN) {
+                requestFocus();
+                moveVertical(code == KeyCode.UP ? -1 : 1);
+                event.consume();
+            }
+            return;
+        }
+
+        if (inTabList) {
+            switch (code) {
+                case UP -> {
+                    hoveredNode = null;
+                    switchTab(activeTab - 1, true);
+                    event.consume();
+                }
+                case DOWN -> {
+                    hoveredNode = null;
+                    switchTab(activeTab + 1, true);
+                    event.consume();
+                }
+                case RIGHT, ENTER -> {
+                    hoveredNode = null;
+                    inTabList = false;
+                    focusRow = 0;
+                    focusCol = 0;
+                    updateFocusHighlights();
+                    scrollFocusedKeyControlIntoView();
+                    event.consume();
+                }
+                case ESCAPE -> {
+                    stop();
+                    onBack.run();
+                    event.consume();
+                }
+                default -> { }
+            }
+            return;
+        }
+
+        // 오른쪽 탭 내용 영역 / 돌아가기 포커스 상태
+        Control current = currentFocusedControl();
+        switch (code) {
+            case UP -> {
+                hoveredNode = null;
+                moveVertical(-1);
+                event.consume();
+            }
+            case DOWN -> {
+                hoveredNode = null;
+                moveVertical(1);
+                event.consume();
+            }
+            case LEFT -> {
+                hoveredNode = null;
+                if (current == volumeSlider && volumeSlider.getValue() > 0) {
+                    adjustVolumeBy(-5);
+                } else if (focusCol > 0) {
+                    focusCol--;
+                    updateFocusHighlights();
+                } else {
+                    inTabList = true;
+                    updateFocusHighlights();
+                }
+                event.consume();
+            }
+            case RIGHT -> {
+                hoveredNode = null;
+                List<Control> row = controlsAtRow(focusRow);
+                if (current == volumeSlider && volumeSlider.getValue() < 100) {
+                    adjustVolumeBy(5);
+                } else if (focusCol < row.size() - 1) {
+                    focusCol++;
+                    updateFocusHighlights();
+                }
+                event.consume();
+            }
+            case ENTER, SPACE -> {
+                hoveredNode = null;
+                activateControl(current);
+                event.consume();
+            }
+            case ESCAPE -> {
+                hoveredNode = null;
+                inTabList = true;
+                updateFocusHighlights();
+                event.consume();
+            }
+            default -> { }
+        }
+    }
+
+    private void moveVertical(int delta) {
+        int total = totalRowsInActiveTab();
+        focusRow = Math.floorMod(focusRow + delta, total);
+        List<Control> row = controlsAtRow(focusRow);
+        focusCol = Math.max(0, Math.min(focusCol, row.size() - 1));
+        updateFocusHighlights();
+        scrollFocusedKeyControlIntoView();
+    }
+
+    private void scrollFocusedKeyControlIntoView() {
+        if (activeTab != 2 || keyScrollPane == null || inTabList) {
+            return;
+        }
+        Control target = currentFocusedControl();
+        if (target == backButton) {
+            return;
+        }
+        Platform.runLater(() -> {
+            Node content = keyScrollPane.getContent();
+            if (content == null) {
+                return;
+            }
+            Bounds contentBounds = content.getBoundsInLocal();
+            Bounds viewportBounds = keyScrollPane.getViewportBounds();
+            double scrollable = contentBounds.getHeight() - viewportBounds.getHeight();
+            if (scrollable <= 0) {
+                return;
+            }
+            Bounds targetScene = target.localToScene(target.getBoundsInLocal());
+            Bounds contentScene = content.localToScene(contentBounds);
+            double relTop = targetScene.getMinY() - contentScene.getMinY();
+            double relBot = targetScene.getMaxY() - contentScene.getMinY();
+            double currentTop = keyScrollPane.getVvalue() * scrollable;
+            double currentBot = currentTop + viewportBounds.getHeight();
+            if (relTop < currentTop + 12) {
+                keyScrollPane.setVvalue(clamp((relTop - 12) / scrollable));
+            } else if (relBot > currentBot - 12) {
+                keyScrollPane.setVvalue(clamp((relBot - viewportBounds.getHeight() + 12) / scrollable));
+            }
+        });
+    }
+
+    private void adjustVolumeBy(double deltaPercent) {
+        double next = Math.max(0.0, Math.min(100.0, Math.round(volumeSlider.getValue() + deltaPercent)));
+        volumeSlider.setValue(next);
+        double ratio = next / 100.0;
+        BgmManager.setVolume(ratio);
+        updateVolumeLabel(ratio);
+        setFooterStatus("배경음악 크기를 " + Math.round(next) + "%로 저장했습니다.");
+    }
+
+    private void activateControl(Control control) {
+        if (control instanceof Button button) {
+            button.fire();
+        } else if (control instanceof CheckBox checkBox) {
+            checkBox.fire();
+        } else if (control instanceof ToggleButton toggle) {
+            toggle.fire();
+        } else if (control instanceof ComboBox<?> combo) {
+            combo.show();
+        }
+    }
+
+    private boolean isAnyComboShowing() {
+        return (colorPresetCombo != null && colorPresetCombo.isShowing())
+                || (keyPresetCombo != null && keyPresetCombo.isShowing());
+    }
+
+    private void hideAllCombos() {
+        if (colorPresetCombo != null && colorPresetCombo.isShowing()) {
+            colorPresetCombo.hide();
+        }
+        if (keyPresetCombo != null && keyPresetCombo.isShowing()) {
+            keyPresetCombo.hide();
+        }
+    }
+
+    private ComboBox<String> focusedComboEditor() {
+        if (colorPresetCombo != null && colorPresetCombo.getEditor() != null
+                && colorPresetCombo.getEditor().isFocused()) {
+            return colorPresetCombo;
+        }
+        if (keyPresetCombo != null && keyPresetCombo.getEditor() != null
+                && keyPresetCombo.getEditor().isFocused()) {
+            return keyPresetCombo;
+        }
+        return null;
+    }
+
+    // ----- 설정 선택 액션 -----
+
+    private void applyScaleChoice(double scale, String name) {
+        SettingsStore.saveScale(scale);
+        String res = ScreenManager.getResolutionText(scale);
+        setFooterStatus("화면 해상도를 " + name + " (" + res + ")로 저장했습니다.");
+        refreshUi();
+        if (onScaleChanged != null) {
+            onScaleChanged.accept(scale);
+        }
+    }
+
+    private void applyDifficultyChoice(Difficulty difficulty) {
+        SettingsStore.saveDifficulty(difficulty);
+        setFooterStatus("난이도를 " + difficulty.name() + " (" + difficulty.displayName() + ")로 저장했습니다.");
+        refreshUi();
+    }
+
+    private void updateVolumeLabel(double volumeRatio) {
+        if (volumeValueLabel != null) {
+            volumeValueLabel.setText(Math.round(volumeRatio * 100.0) + "%");
+        }
+    }
+
+    private void updateMuteVisual(boolean muted) {
+        if (muteToggle != null) {
+            muteToggle.setText(muted ? "[음소거 ON]" : "음소거");
+            muteToggle.pseudoClassStateChanged(ACTIVE_CHOICE, muted);
+        }
+        if (volumeSlider != null) {
+            volumeSlider.setOpacity(muted ? 0.45 : 1.0);
+        }
     }
 
     /**
-     * 설정창의 모든 컨트롤 표시를 현재 저장된 실제 상태로 즉시 동기화한다. 스크롤 위치는 유지된다.
+     * 설정창의 모든 컨트롤 표시를 현재 저장된 실제 상태로 즉시 동기화한다.
      */
     public void refreshUi() {
         syncingUi = true;
@@ -540,23 +1396,45 @@ public class SettingsView extends BorderPane {
             if (colorPresetCombo != null) {
                 refreshPresetCombo(colorPresetCombo, colorPresetNames());
             }
-            if (scaleCombo != null) {
-                scaleCombo.setValue(scaleLabel(SettingsStore.loadScale()));
-            }
-            if (difficultyCombo != null) {
-                difficultyCombo.setValue(SettingsStore.loadDifficulty().displayName());
-            }
+            double currentScale = SettingsStore.loadScale();
+            updateChoiceButton(scaleSmallBtn, "작게", currentScale == 0.75);
+            updateChoiceButton(scaleNormalBtn, "보통", currentScale == 1.0);
+            updateChoiceButton(scaleLargeBtn, "크게", currentScale == 1.25);
+
+            Difficulty currentDifficulty = SettingsStore.loadDifficulty();
+            updateChoiceButton(diffEasyBtn, "EASY", currentDifficulty == Difficulty.EASY);
+            updateChoiceButton(diffNormalBtn, "NORMAL", currentDifficulty == Difficulty.NORMAL);
+            updateChoiceButton(diffHardBtn, "HARD", currentDifficulty == Difficulty.HARD);
+
             if (bugModeCheck != null) {
                 bugModeCheck.setSelected(SettingsStore.loadItemBugMode());
             }
             if (keyPresetCombo != null) {
                 refreshPresetCombo(keyPresetCombo, keyPresetNames());
             }
+            if (volumeSlider != null) {
+                double bgmVolume = SettingsStore.loadBgmVolume();
+                volumeSlider.setValue(bgmVolume * 100.0);
+                updateVolumeLabel(bgmVolume);
+            }
+            if (muteToggle != null) {
+                boolean bgmMuted = SettingsStore.loadBgmMuted();
+                muteToggle.setSelected(bgmMuted);
+                updateMuteVisual(bgmMuted);
+            }
             updateKeyButtons();
             drawSamples();
         } finally {
             syncingUi = false;
         }
+    }
+
+    private static void updateChoiceButton(Button button, String baseText, boolean selected) {
+        if (button == null) {
+            return;
+        }
+        button.setText(selected ? "[" + baseText + "]" : baseText);
+        button.pseudoClassStateChanged(ACTIVE_CHOICE, selected);
     }
 
     private void refreshPresetCombo(ComboBox<String> combo, List<String> latestNames) {
@@ -581,105 +1459,150 @@ public class SettingsView extends BorderPane {
         return combo.getValue();
     }
 
-    private VBox section(String title) {
-        VBox section = new VBox(0);
-        section.getStyleClass().add("settings-section");
-        section.setFillWidth(true);
-        section.getChildren().add(sectionTitle(title));
-        return section;
+    // ----- 터미널 스타일 컴포넌트 팩토리 -----
+
+    private VBox tabPanel() {
+        VBox panel = new VBox(20);
+        panel.getStyleClass().add("tab-panel");
+        panel.setPadding(new Insets(2, 6, 4, 4));
+        panel.setFillWidth(true);
+        return panel;
     }
 
-    private Label sectionTitle(String text) {
+    private Label headingLabel(String text) {
         Label label = new Label(text);
-        label.getStyleClass().add("section-title");
+        label.getStyleClass().add("terminal-heading");
+        return label;
+    }
+
+    private Label sectionDivider(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("terminal-divider");
         label.setMaxWidth(Double.MAX_VALUE);
         return label;
     }
 
-    private Label subsectionTitle(String text) {
-        Label label = new Label(text);
-        label.getStyleClass().add("subsection-title");
-        label.setMaxWidth(Double.MAX_VALUE);
-        label.setWrapText(true);
+    private Label starSeparator() {
+        Label label = new Label("*");
+        label.getStyleClass().add("choice-separator");
         return label;
     }
 
-    private CheckBox checkBox(String text) {
+    private Label creditHeading(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("credits-heading");
+        return label;
+    }
+
+    private Label creditLine(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("credits-line");
+        return label;
+    }
+
+    private CheckBox terminalCheckBox(String text) {
         CheckBox check = new CheckBox(text);
-        check.getStyleClass().add("settings-check");
-        check.setWrapText(true);
-        check.setMinHeight(Region.USE_PREF_SIZE);
-        check.setMaxWidth(Double.MAX_VALUE);
+        check.getStyleClass().add("terminal-check");
+        check.setFocusTraversable(false);
+        check.setContentDisplay(ContentDisplay.RIGHT);
+        check.setGraphicTextGap(8);
+
+        StackPane glyph = new StackPane();
+        glyph.getStyleClass().add("terminal-check-glyph");
+        Region fill = new Region();
+        fill.getStyleClass().add("terminal-check-fill");
+        glyph.getChildren().add(fill);
+        check.setGraphic(glyph);
         return check;
     }
 
-    private HBox settingRow(String title, Node control, Node actions) {
-        Label label = new Label(title);
-        label.getStyleClass().add("setting-label");
-
-        HBox row = new HBox(10);
-        row.getStyleClass().addAll("setting-row", rowNumber++ % 2 == 0 ? "stripe-light" : "stripe-dark");
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.getChildren().addAll(label, control);
-        HBox.setHgrow(control, Priority.ALWAYS);
-        if (actions != null) {
-            row.getChildren().add(actions);
-        }
-        return row;
+    private Button terminalButton(String text) {
+        Button button = new Button(text);
+        button.getStyleClass().add("terminal-button");
+        button.setFocusTraversable(false);
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        return button;
     }
 
-    private HBox fullWidthRow(Node mainControl, Node trailing) {
-        HBox row = new HBox(10);
-        row.getStyleClass().addAll("setting-row", rowNumber++ % 2 == 0 ? "stripe-light" : "stripe-dark");
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.getChildren().add(mainControl);
-        HBox.setHgrow(mainControl, Priority.ALWAYS);
-        if (trailing != null) {
-            row.getChildren().add(trailing);
-        }
-        return row;
-    }
-
-    private static HBox buttonGroup(Button... buttons) {
-        HBox box = new HBox(6, buttons);
-        box.setAlignment(Pos.CENTER_RIGHT);
-        box.setMinWidth(Region.USE_PREF_SIZE);
-        return box;
+    private Button choiceButton(String text, Runnable action) {
+        Button button = new Button(text);
+        button.getStyleClass().addAll("terminal-button", "choice-button");
+        button.setFocusTraversable(false);
+        button.setMinWidth(Region.USE_PREF_SIZE);
+        button.setOnAction(event -> action.run());
+        return button;
     }
 
     private Button singleKeyButton(GameAction action) {
-        Button key = new Button(bindings.keyFor(action).getName());
-        key.getStyleClass().add("key-button");
-        key.setMinWidth(110);
-        key.setMaxWidth(Double.MAX_VALUE);
+        Button key = new Button("[" + bindings.keyFor(action).getName() + "]");
+        key.getStyleClass().addAll("terminal-button", "key-button");
+        key.setFocusTraversable(false);
+        key.setMinWidth(116);
+        key.setPrefWidth(132);
         key.setOnAction(event -> {
             capturingBattleInput = null;
             capturingAction = action;
             updateKeyButtons();
-            key.setText("입력 대기...");
+            key.setText("[입력 대기...]");
             setFooterStatus("싱글 [" + actionLabels.get(action) + "] 키를 누르세요 (Shift+Esc 취소)");
-            key.requestFocus();
+            requestFocus();
         });
         keyButtons.put(action, key);
         return key;
     }
 
     private Button battleKeyButton(int player, GameAction action) {
-        Button key = new Button(battleBindings.keyFor(player, action).getName());
-        key.getStyleClass().add("key-button");
-        key.setMinWidth(110);
-        key.setMaxWidth(Double.MAX_VALUE);
+        Button key = new Button("[" + battleBindings.keyFor(player, action).getName() + "]");
+        key.getStyleClass().addAll("terminal-button", "key-button");
+        key.setFocusTraversable(false);
+        key.setMinWidth(104);
+        key.setPrefWidth(104);
         key.setOnAction(event -> {
             capturingAction = null;
             capturingBattleInput = new PlayerInput(player, action);
             updateKeyButtons();
-            key.setText("입력 대기...");
+            key.setText("[입력 대기...]");
             setFooterStatus("P" + player + " [" + actionLabels.get(action) + "] 키를 누르세요 (Shift+Esc 취소)");
-            key.requestFocus();
+            requestFocus();
         });
         (player == 1 ? p1BattleButtons : p2BattleButtons).put(action, key);
         return key;
     }
+
+    private ComboBox<String> presetCombo(boolean keyPreset) {
+        ComboBox<String> combo = new ComboBox<>();
+        combo.getStyleClass().add("terminal-combo");
+        combo.setEditable(true);
+        combo.setFocusTraversable(false);
+        combo.setMinWidth(148);
+        combo.setPrefWidth(170);
+        combo.getItems().addAll(keyPreset ? keyPresetNames() : colorPresetNames());
+        combo.setPromptText("프리셋 선택");
+        combo.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                combo.getEditor().requestFocus();
+                combo.getEditor().selectAll();
+            }
+        });
+        combo.setOnShown(event -> {
+            if (!combo.getItems().contains("추가")) {
+                combo.getItems().add("추가");
+            }
+        });
+        combo.setOnAction(event -> {
+            if (syncingUi) {
+                return;
+            }
+            if ("추가".equals(combo.getValue())) {
+                combo.getItems().remove("추가");
+                combo.setValue("새 프리셋");
+                combo.getEditor().selectAll();
+            }
+        });
+        return combo;
+    }
+
+    // ----- 키 변경 캡처 -----
 
     private void clearCaptureState() {
         capturingAction = null;
@@ -736,36 +1659,7 @@ public class SettingsView extends BorderPane {
         }
     }
 
-    private ComboBox<String> presetCombo(boolean keyPreset) {
-        ComboBox<String> combo = new ComboBox<>();
-        combo.setEditable(true);
-        combo.setMaxWidth(Double.MAX_VALUE);
-        combo.setMinWidth(120);
-        combo.getItems().addAll(keyPreset ? keyPresetNames() : colorPresetNames());
-        combo.setPromptText("프리셋 선택 또는 입력");
-        combo.setOnMouseClicked(event -> {
-            if (event.getClickCount() == 2) {
-                combo.getEditor().requestFocus();
-                combo.getEditor().selectAll();
-            }
-        });
-        combo.setOnShown(event -> {
-            if (!combo.getItems().contains("추가")) {
-                combo.getItems().add("추가");
-            }
-        });
-        combo.setOnAction(event -> {
-            if (syncingUi) {
-                return;
-            }
-            if ("추가".equals(combo.getValue())) {
-                combo.getItems().remove("추가");
-                combo.setValue("새 프리셋");
-                combo.getEditor().selectAll();
-            }
-        });
-        return combo;
-    }
+    // ----- 프리셋 저장/불러오기 -----
 
     private boolean saveColorPreset(String selected) {
         try {
@@ -832,20 +1726,6 @@ public class SettingsView extends BorderPane {
         }
     }
 
-    private void loadScale(String selected) {
-        try {
-            double scale = isBuiltInScale(selected)
-                    ? parseScale(selected)
-                    : SettingsStore.loadResolutionPreset(presetValue(selected));
-            SettingsStore.saveScale(scale);
-            if (onScaleChanged != null) {
-                onScaleChanged.accept(scale);
-            }
-        } catch (IllegalArgumentException e) {
-            showMessage("화면 해상도", e.getMessage());
-        }
-    }
-
     private String presetValue(String value) {
         String name = value == null ? "" : value.trim();
         if (name.isBlank() || "추가".equals(name)) {
@@ -899,81 +1779,13 @@ public class SettingsView extends BorderPane {
         };
     }
 
-    private double parseScale(String value) {
-        if (value == null) {
-            throw new IllegalArgumentException("화면 해상도를 선택하세요.");
-        }
-        if (value.contains("0.75")) {
-            return 0.75;
-        }
-        if (value.contains("1.25")) {
-            return 1.25;
-        }
-        if (value.contains("1.0") || value.contains("기본")) {
-            return 1.0;
-        }
-        throw new IllegalArgumentException("지원하지 않는 화면 해상도입니다.");
-    }
-
-    private boolean isBuiltInScale(String value) {
-        return value != null && (value.contains("0.75") || value.contains("1.0")
-                || value.contains("1.25") || value.contains("작게") || value.contains("기본") || value.contains("크게"));
-    }
-
-    private List<String> resolutionPresetNames() {
-        List<String> names = new ArrayList<>();
-        for (String key : SettingsStore.load().stringPropertyNames()) {
-            if (key.startsWith("preset.resolution.")) {
-                names.add(key.substring("preset.resolution.".length()));
-            }
-        }
-        return names;
-    }
-
-    private String scaleLabel(double scale) {
-        String res = ScreenManager.getResolutionText(scale);
-        if (scale == 0.75) {
-            return "작게 (" + res + ") · 0.75";
-        } else if (scale == 1.25) {
-            return "크게 (" + res + ") · 1.25";
-        }
-        return "기본 (" + res + ") · 1.0";
-    }
-
-    private HBox createFooter(Runnable onBack) {
-        footerStatusLabel = new Label("모든 설정 변경 사항은 자동으로 저장됩니다.");
-        footerStatusLabel.getStyleClass().add("footer-status");
-        footerStatusLabel.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(footerStatusLabel, Priority.ALWAYS);
-
-        Button back = accentButton("돌아가기");
-        back.setOnAction(event -> onBack.run());
-
-        HBox footer = new HBox(12, footerStatusLabel, back);
-        footer.setAlignment(Pos.CENTER_RIGHT);
-        footer.setPadding(new Insets(8, 0, 0, 0));
-        return footer;
-    }
-
     private void setFooterStatus(String text) {
         if (footerStatusLabel != null) {
             footerStatusLabel.setText(text == null ? "" : text);
         }
     }
 
-    private Button accentButton(String text) {
-        Button button = new Button(text);
-        button.getStyleClass().add("accent-button");
-        button.setMinWidth(Region.USE_PREF_SIZE);
-        return button;
-    }
-
-    private Button dangerButton(String text) {
-        Button button = new Button(text);
-        button.getStyleClass().add("danger-button");
-        button.setMinWidth(Region.USE_PREF_SIZE);
-        return button;
-    }
+    // ----- 상단 테트로미노 미리보기 캔버스 -----
 
     private void selectSample(MouseEvent event) {
         int index = sampleIndexAt(event.getX(), event.getY());
@@ -1019,7 +1831,8 @@ public class SettingsView extends BorderPane {
     }
 
     private double[] sampleOrigin(int index) {
-        return new double[] {18 + index * 94, 10};
+        // 7종을 TOP_SCREEN_W(618) 안에 균등 배치 (슬롯당 86px, 좌우 여백 확보)
+        return new double[] {16 + index * 86, 12};
     }
 
     private void drawSamples() {
@@ -1040,18 +1853,38 @@ public class SettingsView extends BorderPane {
                 graphics.strokeRect(x + 0.5, y + 0.5, SAMPLE_CELL_SIZE - 2, SAMPLE_CELL_SIZE - 2);
             }
             if (selectedIndex == i) {
-                graphics.setStroke(Color.WHITE);
+                graphics.setStroke(Color.rgb(255, 115, 20));
                 graphics.setLineWidth(2);
                 graphics.strokeRect(origin[0] - 4, origin[1] - 4,
-                        4 * SAMPLE_CELL_SIZE + 8, 4 * SAMPLE_CELL_SIZE + 8);
+                        4 * SAMPLE_CELL_SIZE + 8, 3 * SAMPLE_CELL_SIZE + 8);
             }
         }
     }
 
     private void updateKeyButtons() {
-        keyButtons.forEach((action, button) -> button.setText(bindings.keyFor(action).getName()));
-        p1BattleButtons.forEach((action, button) -> button.setText(battleBindings.keyFor(1, action).getName()));
-        p2BattleButtons.forEach((action, button) -> button.setText(battleBindings.keyFor(2, action).getName()));
+        keyButtons.forEach((action, button) -> button.setText("[" + bindings.keyFor(action).getName() + "]"));
+        p1BattleButtons.forEach((action, button) -> button.setText("[" + battleBindings.keyFor(1, action).getName() + "]"));
+        p2BattleButtons.forEach((action, button) -> button.setText("[" + battleBindings.keyFor(2, action).getName() + "]"));
+    }
+
+    private static Image loadImage(String resourcePath) {
+        URL url = SettingsView.class.getResource(resourcePath);
+        if (url == null) {
+            return null;
+        }
+        return new Image(url.toExternalForm());
+    }
+
+    private static String loadTerminalFontFamily() {
+        try (InputStream stream = SettingsView.class.getResourceAsStream(TERMINAL_FONT_RESOURCE)) {
+            if (stream == null) {
+                return null;
+            }
+            Font loaded = Font.loadFont(stream, 16);
+            return loaded == null ? null : loaded.getFamily();
+        } catch (IOException e) {
+            return null;
+        }
     }
 
     private static double clamp(double value) {

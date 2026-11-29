@@ -68,6 +68,7 @@ public class ScreenManager {
     private final ScoreStore scoreStore = new ScoreStore(false);
     private final ScoreStore itemScoreStore = new ScoreStore(true);
     private ActiveScreen currentScreen;
+    private Runnable onLeaveCurrentScreen;
     private P2PFlow p2p;   // P2P 대전 흐름 (처음 쓸 때 만든다)
     private ChangeListener<Boolean> focusListener; 
 
@@ -123,8 +124,14 @@ public class ScreenManager {
      * listener 가 게임이 끝나도 남아있어, 이를 없애는 기능 추가
      */
     private void stopCurrentGame(){
+        if (onLeaveCurrentScreen != null) {
+            onLeaveCurrentScreen.run();
+            onLeaveCurrentScreen = null;
+        }
         if(currentScreen != null){
-            stage.focusedProperty().removeListener(focusListener);
+            if (focusListener != null) {
+                stage.focusedProperty().removeListener(focusListener);
+            }
             currentScreen.stop();
             currentScreen=null;
             focusListener=null; 
@@ -153,6 +160,7 @@ public class ScreenManager {
         if (initialMessage != null && !initialMessage.isBlank()) {
             controller.showMessage(initialMessage);
         }
+        onLeaveCurrentScreen = controller::stop;
 
         stage.setTitle("Tetr11s");
         mountScene(root, MENU_BASE_WIDTH, MENU_BASE_HEIGHT);
@@ -384,6 +392,10 @@ public class ScreenManager {
 
     // 설정화면뷰를 씬에 연결한다
     public void showSettings() {
+        showSettings(true);
+    }
+
+    private void showSettings(boolean playShutter) {
         stopCurrentGame();
 
         SettingsView view = new SettingsView(
@@ -398,10 +410,12 @@ public class ScreenManager {
                     }
                 },
                 scale -> {
-                    // 해상도 프리셋이 바뀌면 창 크기를 저장한 뒤 설정 화면을 곧바로 리프레시(재생성)함
+                    // 해상도 프리셋이 바뀌면 창 크기를 저장한 뒤 셔터 재연출 없이 설정 화면을 리프레시함
                     SettingsStore.saveScale(scale);
-                    showSettings(); 
-                });
+                    showSettings(false);
+                },
+                playShutter);
+        onLeaveCurrentScreen = view::stop;
 
         stage.setTitle("Tetr11s - 설정");
         mountScene(view, SettingsView.BASE_WIDTH, SettingsView.BASE_HEIGHT);

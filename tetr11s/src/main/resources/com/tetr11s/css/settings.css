@@ -1,6 +1,14 @@
 .settings-view {
-    -fx-font-family: "Malgun Gothic";
-    -fx-background-color: #090a16;
+    -fx-font-family: "Chosun Centennial", "Gulim", "Malgun Gothic";
+    -fx-background-color: rgb(27, 27, 30);
+}
+
+.crt-ui-layer {
+    -fx-background-color: rgb(27, 27, 30);
+}
+
+.crt-terminal {
+    -fx-background-color: transparent;
 }
 
 .tetromino-preview {
@@ -8,223 +16,374 @@
 }
 
 .settings-main {
-    -fx-padding: 8 0 0 0;
+    -fx-padding: 4 0 0 0;
 }
 
+/* 왼쪽 5개 탭 (디스플레이 / 게임 / 키 설정 / 기타 / 크레딧) */
 .settings-tabs {
-    -fx-padding: 0;
+    -fx-padding: 2 0 0 0;
     -fx-background-color: transparent;
 }
 
 .settings-tab {
-    -fx-background-color: #161829;
-    -fx-text-fill: #c2c4d6;
-    -fx-font-size: 15px;
-    -fx-font-weight: bold;
-    -fx-padding: 12 14;
-    -fx-background-radius: 4;
-    -fx-alignment: center-left;
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 16px;
+    -fx-padding: 4 6;
+    -fx-alignment: center;
     -fx-text-overrun: clip;
     -fx-cursor: hand;
 }
 
+.settings-tab:active-tab {
+    -fx-text-fill: rgb(255, 165, 55);
+}
+
+.settings-tab:held,
 .settings-tab:hover {
-    -fx-background-color: #252840;
-    -fx-text-fill: #ffffff;
+    -fx-text-fill: rgb(255, 105, 15);
 }
 
-.settings-tab:selected {
-    -fx-background-color: #f0ed00;
-    -fx-text-fill: #161624;
-}
-
-.settings-scroll {
-    -fx-background-color: transparent;
-    -fx-background: #090a16;
+.tab-divider {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 14px;
+    -fx-opacity: 0.85;
     -fx-padding: 0;
 }
 
-.settings-scroll > .viewport {
+.tab-content-host {
     -fx-background-color: transparent;
 }
 
-.settings-scroll .scroll-bar:vertical {
-    -fx-background-color: #141626;
-    -fx-pref-width: 10px;
-}
-
-.settings-scroll .scroll-bar:vertical .thumb {
-    -fx-background-color: #555873;
-    -fx-background-radius: 5px;
-}
-
-.settings-content {
+.tab-panel {
     -fx-background-color: transparent;
-    -fx-padding: 0 12 32 0;
 }
 
-.settings-section {
-    -fx-background-color: #2d2f42;
-    -fx-background-radius: 4;
-}
-
-.section-title {
-    -fx-background-color: #4f526b;
-    -fx-text-fill: #fffef4;
+/* 제목 / 구분선 / 안내 텍스트 */
+.terminal-heading {
+    -fx-text-fill: rgb(3, 250, 5);
     -fx-font-size: 16px;
-    -fx-font-weight: bold;
-    -fx-padding: 10 14;
-    -fx-max-width: infinity;
 }
 
-.subsection-title {
-    -fx-background-color: #3c3f57;
-    -fx-text-fill: #e7e9f8;
-    -fx-font-size: 13px;
-    -fx-font-weight: bold;
-    -fx-padding: 8 14;
-    -fx-max-width: infinity;
-}
-
-.setting-row {
-    -fx-padding: 9 14;
-    -fx-min-height: 42px;
-    -fx-alignment: center-left;
-}
-
-.stripe-light {
-    -fx-background-color: #36394f;
-}
-
-.stripe-dark {
-    -fx-background-color: #2b2d40;
-}
-
-.battle-header-row {
-    -fx-background-color: #232538;
-    -fx-min-height: 34px;
-    -fx-padding: 6 14;
-}
-
-.battle-column-header {
-    -fx-font-size: 13px;
-    -fx-font-weight: bold;
-    -fx-alignment: center;
-}
-
-.p1-header {
-    -fx-text-fill: #5ad2ff;
-}
-
-.p2-header {
-    -fx-text-fill: #ff915f;
-}
-
-.setting-label {
-    -fx-text-fill: #fffef4;
+.terminal-divider {
+    -fx-text-fill: rgb(3, 250, 5);
     -fx-font-size: 14px;
-    -fx-min-width: 148px;
-    -fx-pref-width: 148px;
+    -fx-alignment: center;
+    -fx-padding: 4 0 2 0;
 }
 
-.settings-check {
-    -fx-text-fill: #fffef4;
-    -fx-font-size: 13px;
+.terminal-hint {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 12px;
+    -fx-opacity: 0.82;
 }
 
-.settings-check .box {
+.choice-separator {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 16px;
+}
+
+/* 체크박스: 텍스트 오른쪽에 레트로 사각 박스(□ / ■) 표시 */
+.terminal-check {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 16px;
+    -fx-cursor: hand;
+    -fx-padding: 2 0;
+}
+
+.terminal-check > .box {
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+    -fx-min-height: 0;
+    -fx-pref-height: 0;
+    -fx-max-height: 0;
     -fx-background-color: transparent;
-    -fx-border-color: #fffef4;
+    -fx-border-color: transparent;
+    -fx-opacity: 0;
 }
 
-.settings-check:selected .mark {
-    -fx-background-color: #f0ed00;
+.terminal-check-glyph {
+    -fx-min-width: 11px;
+    -fx-pref-width: 11px;
+    -fx-max-width: 11px;
+    -fx-min-height: 11px;
+    -fx-pref-height: 11px;
+    -fx-max-height: 11px;
+    -fx-border-color: rgb(3, 250, 5);
+    -fx-border-width: 1.5px;
+    -fx-background-color: transparent;
+    -fx-padding: 2px;
 }
 
-.inline-hint {
-    -fx-text-fill: #b8bcd4;
-    -fx-font-size: 12px;
+.terminal-check-fill {
+    -fx-background-color: transparent;
+    -fx-min-width: 5px;
+    -fx-pref-width: 5px;
+    -fx-max-width: 5px;
+    -fx-min-height: 5px;
+    -fx-pref-height: 5px;
+    -fx-max-height: 5px;
 }
 
-.hint-badge {
-    -fx-background-color: #4b4f6b;
-    -fx-text-fill: #f0ed00;
-    -fx-font-size: 11px;
-    -fx-font-weight: bold;
-    -fx-padding: 3 8;
-    -fx-background-radius: 3;
+.terminal-check:selected .terminal-check-fill {
+    -fx-background-color: rgb(3, 250, 5);
 }
 
-.footer-status {
-    -fx-text-fill: #a8aec9;
-    -fx-font-size: 12px;
+.terminal-check:held,
+.terminal-check:hover {
+    -fx-text-fill: rgb(255, 105, 15);
 }
 
-.combo-box {
-    -fx-background-color: #26283a;
-    -fx-border-color: #6b6f8a;
-    -fx-border-radius: 3;
-    -fx-background-radius: 3;
+.terminal-check:held .terminal-check-glyph,
+.terminal-check:hover .terminal-check-glyph {
+    -fx-border-color: rgb(255, 105, 15);
 }
 
-.combo-box .list-cell {
-    -fx-background-color: #26283a;
-    -fx-text-fill: #fffef4;
-    -fx-font-size: 13px;
+.terminal-check:held:selected .terminal-check-fill,
+.terminal-check:hover:selected .terminal-check-fill {
+    -fx-background-color: rgb(255, 105, 15);
 }
 
-.combo-box .text-field {
-    -fx-background-color: #26283a;
-    -fx-text-fill: #fffef4;
-    -fx-font-size: 13px;
-}
-
-.combo-box-popup .list-view {
-    -fx-background-color: #26283a;
-}
-
-.combo-box-popup .list-cell:hover {
-    -fx-background-color: #4f526b;
-}
-
-.accent-button, .danger-button, .key-button {
-    -fx-background-radius: 3;
-    -fx-font-size: 13px;
-    -fx-font-weight: bold;
-    -fx-padding: 6 12;
+/* 터미널 텍스트형 일반 버튼 / 선택 버튼 / 키 버튼 */
+.terminal-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 16px;
+    -fx-padding: 2 6;
     -fx-cursor: hand;
     -fx-text-overrun: clip;
 }
 
-.accent-button {
-    -fx-background-color: #555975;
-    -fx-text-fill: #fffef4;
-    -fx-border-color: #777b9a;
-    -fx-border-radius: 3;
+.terminal-button:active-choice {
+    -fx-underline: true;
 }
 
-.accent-button:hover, .key-button:hover {
-    -fx-background-color: #6c7094;
+.terminal-button:held,
+.terminal-button:hover {
+    -fx-text-fill: rgb(255, 105, 15);
 }
 
-.danger-button {
-    -fx-background-color: #a84754;
-    -fx-text-fill: #fffef4;
-}
-
-.danger-button:hover {
-    -fx-background-color: #c25563;
+.choice-button {
+    -fx-font-size: 16px;
+    -fx-padding: 2 4;
 }
 
 .key-button {
-    -fx-background-color: #232538;
-    -fx-border-color: #8f93b0;
-    -fx-border-radius: 3;
-    -fx-text-fill: #fffef4;
+    -fx-font-size: 13px;
+    -fx-padding: 2 6;
+    -fx-alignment: center;
 }
 
-.preview-guide-label {
-    -fx-text-fill: #aaaabd;
+.back-button {
+    -fx-font-size: 16px;
+    -fx-padding: 2 6;
+}
+
+/* 레트로 콤보박스: [          ][v] 느낌의 투명 터미널 스타일 */
+.terminal-combo {
+    -fx-background-color: transparent;
+    -fx-border-color: rgb(3, 250, 5);
+    -fx-border-width: 1.5px;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.terminal-combo:held,
+.terminal-combo:hover,
+.terminal-combo:focused {
+    -fx-border-color: rgb(255, 105, 15);
+}
+
+.terminal-combo .text-field {
+    -fx-background-color: transparent;
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-prompt-text-fill: rgba(3, 250, 5, 0.5);
+    -fx-font-size: 14px;
+    -fx-padding: 3 6;
+    -fx-highlight-fill: rgba(255, 105, 15, 0.45);
+    -fx-highlight-text-fill: rgb(255, 255, 255);
+}
+
+.terminal-combo:held .text-field,
+.terminal-combo:hover .text-field {
+    -fx-text-fill: rgb(255, 105, 15);
+}
+
+.terminal-combo .list-cell {
+    -fx-background-color: rgb(27, 27, 30);
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 14px;
+}
+
+.terminal-combo .arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent transparent rgb(3, 250, 5);
+    -fx-border-width: 0 0 0 1.5px;
+    -fx-padding: 3 7;
+    -fx-cursor: hand;
+}
+
+.terminal-combo:held .arrow-button,
+.terminal-combo:hover .arrow-button {
+    -fx-border-color: transparent transparent transparent rgb(255, 105, 15);
+}
+
+.terminal-combo .arrow-button .arrow {
+    -fx-background-color: rgb(3, 250, 5);
+    -fx-shape: "M 0 0 L 4.5 5.5 L 9 0 L 7.5 0 L 4.5 3.6 L 1.5 0 Z";
+    -fx-scale-shape: false;
+}
+
+.terminal-combo:held .arrow-button .arrow,
+.terminal-combo:hover .arrow-button .arrow {
+    -fx-background-color: rgb(255, 105, 15);
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: rgb(27, 27, 30);
+    -fx-border-color: rgb(3, 250, 5);
+    -fx-border-width: 1.5px;
+}
+
+.combo-box-popup .list-cell {
+    -fx-font-family: "Chosun Centennial", "Gulim", "Malgun Gothic";
+    -fx-background-color: rgb(27, 27, 30);
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 14px;
+    -fx-padding: 4 8;
+}
+
+.combo-box-popup .list-cell:hover,
+.combo-box-popup .list-cell:selected {
+    -fx-background-color: rgba(255, 105, 15, 0.22);
+    -fx-text-fill: rgb(255, 105, 15);
+}
+
+/* 키 설정 탭 내부 스크롤 */
+.terminal-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+
+.terminal-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+.terminal-scroll .scroll-bar:vertical {
+    -fx-background-color: transparent;
+    -fx-pref-width: 8px;
+}
+
+.terminal-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: rgba(3, 250, 5, 0.55);
+    -fx-background-radius: 0;
+}
+
+.terminal-scroll .scroll-bar:vertical .increment-button,
+.terminal-scroll .scroll-bar:vertical .decrement-button {
+    -fx-padding: 0;
+    -fx-background-color: transparent;
+}
+
+.terminal-scroll .scroll-bar:vertical .increment-arrow,
+.terminal-scroll .scroll-bar:vertical .decrement-arrow {
+    -fx-shape: "";
+    -fx-padding: 0;
+}
+
+.key-tab-content {
+    -fx-background-color: transparent;
+    -fx-padding: 0 8 8 0;
+}
+
+.key-setting-row {
+    -fx-padding: 1 0;
+}
+
+.key-action-label {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 13px;
+    -fx-min-width: 112px;
+    -fx-pref-width: 112px;
+}
+
+.battle-column-header {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 13px;
+    -fx-alignment: center;
+}
+
+/* 소리 슬라이더 */
+.terminal-slider .track {
+    -fx-background-color: rgba(3, 250, 5, 0.32);
+    -fx-border-color: rgb(3, 250, 5);
+    -fx-border-width: 1px;
+    -fx-pref-height: 6px;
+}
+
+.terminal-slider .thumb {
+    -fx-background-color: rgb(3, 250, 5);
+    -fx-background-radius: 0;
+    -fx-pref-width: 10px;
+    -fx-pref-height: 16px;
+    -fx-cursor: hand;
+}
+
+.terminal-slider:held .track,
+.terminal-slider:hover .track {
+    -fx-border-color: rgb(255, 105, 15);
+}
+
+.terminal-slider:held .thumb,
+.terminal-slider:hover .thumb {
+    -fx-background-color: rgb(255, 105, 15);
+}
+
+.volume-value-label {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 14px;
+    -fx-min-width: 42px;
+    -fx-alignment: center-right;
+}
+
+/* 크레딧 탭 */
+.credits-tab {
+    -fx-background-color: transparent;
+}
+
+.credits-heading {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 16px;
+}
+
+.credits-line {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 15px;
+    -fx-text-alignment: center;
+}
+
+/* 뉴스 속보식 하단 안내 티커 & 안내문구 */
+.news-ticker-bar {
+    -fx-background-color: transparent;
+    -fx-border-color: rgba(3, 250, 5, 0.35) transparent rgba(3, 250, 5, 0.35) transparent;
+    -fx-border-width: 1 0 1 0;
+}
+
+.news-ticker-label {
+    -fx-text-fill: rgb(3, 250, 5);
     -fx-font-size: 12px;
-    -fx-padding: 0 0 2 0;
+    -fx-opacity: 0.92;
+}
+
+.footer-status {
+    -fx-text-fill: rgb(3, 250, 5);
+    -fx-font-size: 14px;
+    -fx-text-overrun: ellipsis;
 }

@@ -27,6 +27,10 @@ public final class SettingsStore {
     private static final String COLOR_PRESET_PREFIX = "preset.";
     private static final String DIFFICULTY_KEY = "active.difficulty";
     private static final String ITEM_BUG_MODE_KEY = "active.item.bugMode";
+    private static final String BGM_VOLUME_KEY = "active.bgm.volume";
+    private static final String BGM_MUTED_KEY = "active.bgm.muted";
+
+    public static final double DEFAULT_BGM_VOLUME = 0.7;
 
     private SettingsStore() {
     }
@@ -180,6 +184,36 @@ public final class SettingsStore {
     public static void saveItemBugMode(boolean enabled) {
         Properties properties = load();
         properties.setProperty(ITEM_BUG_MODE_KEY, Boolean.toString(enabled));
+        save(properties);
+    }
+
+    public static double loadBgmVolume() {
+        String value = load().getProperty(BGM_VOLUME_KEY, Double.toString(DEFAULT_BGM_VOLUME));
+        try {
+            double parsed = Double.parseDouble(value);
+            if (Double.isNaN(parsed)) {
+                return DEFAULT_BGM_VOLUME;
+            }
+            return Math.max(0.0, Math.min(1.0, parsed));
+        } catch (NumberFormatException e) {
+            return DEFAULT_BGM_VOLUME;
+        }
+    }
+
+    public static void saveBgmVolume(double volume) {
+        double clamped = Double.isNaN(volume) ? DEFAULT_BGM_VOLUME : Math.max(0.0, Math.min(1.0, volume));
+        Properties properties = load();
+        properties.setProperty(BGM_VOLUME_KEY, Double.toString(clamped));
+        save(properties);
+    }
+
+    public static boolean loadBgmMuted() {
+        return Boolean.parseBoolean(load().getProperty(BGM_MUTED_KEY, "false"));
+    }
+
+    public static void saveBgmMuted(boolean muted) {
+        Properties properties = load();
+        properties.setProperty(BGM_MUTED_KEY, Boolean.toString(muted));
         save(properties);
     }
 
