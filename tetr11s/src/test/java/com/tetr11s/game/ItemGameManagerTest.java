@@ -28,6 +28,16 @@ class ItemGameManagerTest {
         return () -> type;
     }
 
+    /** 지정한 개수의 아이템 셀이 붙은 블록을 결정적으로 생성한다 (예: H 1개짜리 블록). */
+    private static ItemGameManager startWithSingleCellItem(Item item, Tetromino blockType) {
+        for (long seed = 0; seed < 100; seed++) {
+            ItemGameManager candidate = startWithItem(item, blockType, seed);
+            if (candidate.getCurrentItemCells().size() == 1) {
+                return candidate;
+            }
+        }
+        throw new AssertionError("단일 셀 아이템 시드를 찾지 못함: " + item);
+    }
     /** 다음에 나올 아이템을 강제로 지정하고, 현재 일반 블록을 고정시켜 아이템 블록을 스폰한다. */
     private static ItemGameManager startWithItem(Item item, Tetromino blockType, long seed) {
         ItemGameManager game = new ItemGameManager(Difficulty.NORMAL, false, always(blockType));
@@ -135,17 +145,17 @@ class ItemGameManagerTest {
     // ---------- 2. 메테오(M) ----------
 
     @Test
-    void 메테오는_3x3을_파괴하고_옆_라인과_파괴존의_HO를_무조건_살려_비산시키며_화면을_흔든다() {
+    void 메테오는_5x5를_파괴하고_옆_라인과_파괴존의_HO를_무조건_살려_비산시키며_화면을_흔든다() {
         ItemGameManager game = startWithItem(Item.M, Tetromino.O, 42L);
         Board board = game.getBoard();
 
-        // 메테오는 기본 col=4에 스폰되어 (BOTTOM-1, 4)에 착지 -> 3x3 파괴존: cols 3..5, 옆 비산존: col 2, 6
-        board.fillCell(BOTTOM, 4, Tetromino.T, null);       // 3x3 파괴존 일반 셀 -> 파괴(비산 안 됨)
-        board.fillCell(BOTTOM, 3, Tetromino.S, null);       // 3x3 파괴존 일반 셀 -> 파괴(비산 안 됨)
-        board.fillCell(BOTTOM - 1, 5, Tetromino.Z, Item.O); // 3x3 파괴존 안의 O -> 무조건 살린 채 비산!
-        board.fillCell(BOTTOM, 2, Tetromino.L, null);       // 왼쪽 옆 라인 일반 셀 -> 왼쪽 대각선 비산
-        board.fillCell(BOTTOM, 6, Tetromino.J, null);       // 오른쪽 옆 라인 일반 셀 -> 오른쪽 대각선 비산
-        board.fillCell(BOTTOM - 1, 2, Tetromino.I, Item.H); // 왼쪽 옆 라인 H -> 무조건 살린 채 비산!
+        // 메테오는 기본 col=4에 스폰되어 (BOTTOM-1, 4)에 착지 -> 5x5 파괴존: cols 2..6, 옆 비산존: col 1, 7
+        board.fillCell(BOTTOM, 4, Tetromino.T, null);       // 5x5 파괴존 일반 셀 -> 파괴(비산 안 됨)
+        board.fillCell(BOTTOM, 2, Tetromino.S, null);       // 5x5 파괴존(확장 2칸 거리) 일반 셀 -> 파괴(비산 안 됨)
+        board.fillCell(BOTTOM - 2, 6, Tetromino.Z, Item.O); // 5x5 파괴존 안의 O -> 무조건 살린 채 비산!
+        board.fillCell(BOTTOM, 1, Tetromino.L, null);       // 왼쪽 옆 라인(col 1) 일반 셀 -> 왼쪽 대각선 비산
+        board.fillCell(BOTTOM, 7, Tetromino.J, null);       // 오른쪽 옆 라인(col 7) 일반 셀 -> 오른쪽 대각선 비산
+        board.fillCell(BOTTOM - 2, 1, Tetromino.I, Item.H); // 왼쪽 옆 라인(col 1, 2칸 위) H -> 무조건 살린 채 비산!
 
         game.hardDrop();
 
@@ -165,14 +175,14 @@ class ItemGameManagerTest {
         assertEquals(1, survivedH, "비산존의 H는 무조건 살린 채 비산되어야 함");
         assertEquals(1, survivedO, "파괴존 안의 O도 무조건 살린 채 비산되어야 함");
 
-        // 2. 3x3 파괴존과 옆 라인 원래 자리는 모두 비워졌어야 함 (비산된 셀이 다른 열로 이동)
-        for (int r = BOTTOM - 1; r <= BOTTOM; r++) {
-            for (int c = 2; c <= 6; c++) {
-                assertNull(board.get(r, c), "충돌 3x3 및 옆 라인 원래 자리가 비어있지 않음: (" + r + "," + c + ")");
+        // 2. 5x5 파괴존과 옆 라인(cols 1..7) 원래 자리는 모두 비워졌어야 함
+        for (int r = BOTTOM - 2; r <= BOTTOM; r++) {
+            for (int c = 1; c <= 7; c++) {
+                assertNull(board.get(r, c), "충돌 5x5 및 옆 라인 원래 자리가 비어있지 않음: (" + r + "," + c + ")");
             }
         }
 
-        // 3. 비산 파편은 총 4개(파괴존 O 1개 + 옆 라인 일반 2개 + 옆 라인 H 1개)
+        // 3. 비산 파편은 총 4개(파괴존 O 1개 + 비산존 3개)
         long now = System.currentTimeMillis();
         List<ItemGameManager.MeteorFragment> fragments = game.getActiveMeteorFragments(now);
         assertEquals(4, fragments.size(), "파괴존 O 1개 + 비산존 3개 = 총 4개가 비산되어야 함");
@@ -188,6 +198,34 @@ class ItemGameManagerTest {
         double[] settled = game.getShakeOffset(now + ItemGameManager.SCREEN_SHAKE_DURATION_MS + 10L);
         assertEquals(0.0, settled[0]);
         assertEquals(0.0, settled[1]);
+    }
+
+    @Test
+    void 메테오가_날린_H는_충돌_시점이_아니라_착지_완료_시점에_H2_폭발이_발동한다() {
+        ItemGameManager game = startWithItem(Item.M, Tetromino.O, 42L);
+        Board board = game.getBoard();
+
+        // 메테오는 col=4, row=BOTTOM-1에 착지 -> col=1의 H를 왼쪽 col=0으로 비산시킴
+        board.fillCell(BOTTOM, 4, Tetromino.T, null);
+        board.fillCell(BOTTOM, 1, Tetromino.I, Item.H);
+        // 착지 위치(BOTTOM, 0)의 바로 위/대각선 인접 위치인 (BOTTOM-1, 0)이 아니라,
+        // col=0 바닥에 기존 H를 두면 날아온 H가 (BOTTOM-1, 0)에 쌓이며 인접한다!
+        board.fillCell(BOTTOM, 0, Tetromino.L, Item.H);
+
+        game.hardDrop();
+        long impactNow = System.currentTimeMillis();
+
+        // 1. 충돌 직후(파편 비행 중)에는 아직 H2 폭발이 조기 발동하면 안 됨
+        assertTrue(game.getActiveExplosions(impactNow).isEmpty(),
+                "파편이 착지하기 전 충돌 시점에 H2가 조기 발동하면 안 됨");
+        assertEquals(Item.H, board.getItem(BOTTOM, 0), "착지 완료 전에는 기존 H가 남아있어야 함");
+
+        // 2. 비산 완료 시각(METEOR_SCATTER_DURATION_MS 이후)에 착지와 동시에 H2 폭발 발동
+        long afterLand = impactNow + ItemGameManager.METEOR_SCATTER_DURATION_MS + 10L;
+        assertFalse(game.getActiveExplosions(afterLand).isEmpty(),
+                "파편 착지 완료 시점에 H2 폭발이 발동되어야 함");
+        assertNull(board.get(BOTTOM, 0), "착지 후 H2 폭발로 기존 H가 사라져야 함");
+        assertNull(board.get(BOTTOM - 1, 0), "착지 후 H2 폭발로 날아온 H도 사라져야 함");
     }
 
     @Test
@@ -213,56 +251,66 @@ class ItemGameManagerTest {
     // ---------- 3. 수소(H) ----------
 
     @Test
-    void 수소는_한_블록에_여러개_붙어도_빈_바닥에서는_자폭하지_않는다() {
-        // 여러 시드 반복 테스트 (15% 확률로 2개 이상 H가 붙는 경우 포함)
-        for (long seed = 0; seed < 40; seed++) {
-            ItemGameManager game = startWithItem(Item.H, Tetromino.O, seed);
-            game.hardDrop();
-            Board board = game.getBoard();
+    void 수소가_2개_이상_있는_테트로미노는_고정되면_그대로_H2_폭발이_발동하고_1개짜리는_안_터진다() {
+        boolean testedSingleH = false;
+        boolean testedDoubleH = false;
 
-            int filled = 0;
-            for (int r = BOTTOM - 1; r <= BOTTOM; r++) {
-                for (int c = 4; c <= 5; c++) {
-                    if (board.get(r, c) != null) {
-                        filled++;
-                    }
-                }
+        for (long seed = 0; seed < 80 && (!testedSingleH || !testedDoubleH); seed++) {
+            ItemGameManager game = startWithItem(Item.H, Tetromino.O, seed);
+            int hCount = game.getCurrentItemCells().size();
+            Board board = game.getBoard();
+            // 폭발 범위 확인용 블록 배치 (col 7 = 거리 2~3 이내)
+            board.fillCell(BOTTOM, 7, Tetromino.T, null);
+
+            game.hardDrop();
+
+            if (hCount >= 2) {
+                testedDoubleH = true;
+                assertNull(board.get(BOTTOM, 4), "H가 2개 이상인 테트로미노는 고정 즉시 H2 폭발해야 함");
+                assertNull(board.get(BOTTOM, 5), "H가 2개 이상인 테트로미노는 고정 즉시 H2 폭발해야 함");
+                assertNull(board.get(BOTTOM, 7), "H2 7x7 폭발 범위 안의 주변 블록도 파괴되어야 함");
+                assertFalse(game.getActiveExplosions(System.currentTimeMillis()).isEmpty());
+            } else {
+                testedSingleH = true;
+                assertNotNull(board.get(BOTTOM, 4), "H가 1개뿐인 블록은 빈 바닥에서 폭발하면 안 됨");
+                assertNotNull(board.get(BOTTOM, 7), "H가 1개뿐인 블록은 주변 블록을 파괴하면 안 됨");
             }
-            assertEquals(4, filled, "seed=" + seed + "에서 빈 바닥인데 H가 자폭함");
         }
+        assertTrue(testedSingleH, "H 1개 시드를 찾지 못함");
+        assertTrue(testedDoubleH, "H 2개 이상 시드를 찾지 못함");
     }
 
     @Test
-    void 수소는_기존_다른_수소와_대각선으로_접하면_3x3_폭발한다() {
-        ItemGameManager game = startWithItem(Item.H, Tetromino.O, 1L);
+    void 수소는_기존_다른_수소와_대각선으로_접하면_7x7_폭발한다() {
+        ItemGameManager game = startWithSingleCellItem(Item.H, Tetromino.O);
         Board board = game.getBoard();
 
         // 현재 O 블록의 H 셀 위치를 조회해 대각선 아래 칸에 기존 H 배치
         Cell hCell = game.getCurrentItemCells().get(0);
-        int landingRow = BOTTOM - (1 - hCell.row()); // O 블록(0~1행)이 20~21행에 착지
-        int existingRow = landingRow - 1;
-        int existingCol = hCell.col() + 1;
-        // 대각선 위치가 O 블록 내부와 겹치지 않도록 O 블록 오른쪽(col 6)으로 배치
-        existingCol = 6;
-        existingRow = (landingRow == BOTTOM) ? BOTTOM - 1 : BOTTOM;
-
-        // O 블록의 H 셀이 col 5가 되도록 이동 조정
+        int landingRow = BOTTOM - (1 - hCell.row());
         if (hCell.col() == 4) {
             game.moveRight();
             hCell = game.getCurrentItemCells().get(0);
             landingRow = BOTTOM - (1 - hCell.row());
-            existingCol = hCell.col() + 1;
-            existingRow = (landingRow == BOTTOM) ? BOTTOM - 1 : BOTTOM;
         }
+        int existingCol = hCell.col() + 1;
+        int existingRow = (landingRow == BOTTOM) ? BOTTOM - 1 : BOTTOM;
 
         board.fillCell(existingRow, existingCol, Tetromino.T, Item.H);
-        // 폭발 범위 안의 주변 블록도 함께 사라지는지 확인
-        board.fillCell(BOTTOM, existingCol, Tetromino.Z, null);
+        // 7x7 폭발 반경(3칸) 끝자락의 블록과, 반경 밖(4칸)의 블록 배치
+        int inRangeRow = landingRow - 3;
+        int inRangeCol = hCell.col() - 3;
+        int outOfRangeRow = landingRow - 4;
+        int outOfRangeCol = hCell.col() - 4;
+        board.fillCell(inRangeRow, inRangeCol, Tetromino.Z, null);
+        board.fillCell(outOfRangeRow, outOfRangeCol, Tetromino.S, null);
 
         game.hardDrop();
 
         assertNull(board.get(existingRow, existingCol), "대각선 기존 H가 폭발로 사라져야 함");
         assertNull(board.get(landingRow, hCell.col()), "새 H 셀도 폭발로 사라져야 함");
+        assertNull(board.get(inRangeRow, inRangeCol), "7x7(반경 3칸) 경계 안의 블록이 폭발로 파괴되어야 함");
+        assertEquals(Tetromino.S, board.get(outOfRangeRow, outOfRangeCol), "반경 4칸 밖 블록은 살아남아야 함");
     }
 
     // ---------- 4. 산소(O) ----------
@@ -326,7 +374,7 @@ class ItemGameManagerTest {
 
     @Test
     void 기존_산소_옆에_두번째_수소가_떨어져도_양방향으로_물_반응이_발동한다() {
-        ItemGameManager game = startWithItem(Item.H, Tetromino.O, 1L);
+        ItemGameManager game = startWithSingleCellItem(Item.H, Tetromino.O);
         Board board = game.getBoard();
 
         // 현재 H 셀이 착지할 위치 파악
@@ -493,49 +541,304 @@ class ItemGameManagerTest {
     }
 
     @Test
-    void 같은_블록에_H가_2개_있어도_위쪽_L줄삭제_후_아래_H가_자폭하지_않는다() {
-        // 같은 블록에 H 2개 이상이 붙는 시드를 찾아 바닥에 고정시킨 뒤, 위쪽 줄을 L 아이템으로 삭제
+    void 물은_3x3에서_7_5_3_대각선_배치로_O_H_H가_이어져도_발동한다() {
+        ItemGameManager game = startWithItem(Item.O, Tetromino.O, 1L);
+        Board board = game.getBoard();
+
+        // O 블록이 17~18행에 착지하도록 19행에 받침대 배치
+        for (int c = 3; c <= 6; c++) {
+            board.fillCell(19, c, Tetromino.T, null);
+        }
+        Cell oCell = game.getCurrentItemCells().get(0);
+        int landedORow = 17 + oCell.row();
+        int landedOCol = oCell.col();
+
+        // 3x3에서 7번=(landedORow, landedOCol)에 O가 착지하고,
+        // 5번=(landedORow-1, landedOCol+1)에 H1, 3번=(landedORow-2, landedOCol+2)에 H2 배치 (7-5-3 대각선!)
+        // O 블록(col 4~5)과 겹치지 않게 landedOCol이 4면 우측으로 한 칸 옮겨 col 5에 맞춤
+        if (landedOCol == 4) {
+            game.moveRight();
+            oCell = game.getCurrentItemCells().get(0);
+            landedORow = 17 + oCell.row();
+            landedOCol = oCell.col();
+        }
+        board.fillCell(landedORow - 1, landedOCol + 1, Tetromino.L, Item.H);
+        board.fillCell(landedORow - 2, landedOCol + 2, Tetromino.J, Item.H);
+
+        game.hardDrop();
+
+        assertTrue(board.hasWater(), "7-5-3 대각선 O-H-H 연결에서도 물이 발동해야 함");
+        assertNull(board.getItem(landedORow, landedOCol), "반응한 O가 소모되어야 함");
+        assertNull(board.getItem(landedORow - 1, landedOCol + 1), "반응한 H1(5번)이 소모되어야 함");
+        assertNull(board.getItem(landedORow - 2, landedOCol + 2), "반응한 H2(3번)가 소모되어야 함");
+    }
+
+    @Test
+    void 물은_3x3에서_7_5_9_V자_배치로_O_H_H가_이어져도_발동한다() {
+        ItemGameManager game = startWithItem(Item.O, Tetromino.O, 1L);
+        Board board = game.getBoard();
+
+        // O 블록이 17~18행에 착지하도록 19행에 받침대 배치
+        for (int c = 3; c <= 6; c++) {
+            board.fillCell(19, c, Tetromino.T, null);
+        }
+        Cell oCell = game.getCurrentItemCells().get(0);
+        int landedORow = 17 + oCell.row();
+        int landedOCol = oCell.col();
+        if (landedOCol == 4) {
+            game.moveRight();
+            oCell = game.getCurrentItemCells().get(0);
+            landedORow = 17 + oCell.row();
+            landedOCol = oCell.col();
+        }
+
+        // 3x3에서 7번=(landedORow, landedOCol)에 O, 5번=(landedORow-1, landedOCol+1)에 H1,
+        // 9번=(landedORow, landedOCol+2)에 H2 배치 (7-5-9 V자 대각선 연결!)
+        board.fillCell(landedORow - 1, landedOCol + 1, Tetromino.L, Item.H);
+        board.fillCell(landedORow, landedOCol + 2, Tetromino.J, Item.H);
+
+        game.hardDrop();
+
+        assertTrue(board.hasWater(), "7-5-9 V자 O-H-H 연결에서도 물이 발동해야 함");
+        assertNull(board.getItem(landedORow, landedOCol), "반응한 O가 소모되어야 함");
+        assertNull(board.getItem(landedORow - 1, landedOCol + 1), "반응한 H1(5번)이 소모되어야 함");
+        assertNull(board.getItem(landedORow, landedOCol + 2), "반응한 H2(9번)가 소모되어야 함");
+    }
+
+    @Test
+    void 물아이템_H2O는_모든_테트로미노와_회전에서_H2개와_O1개를_담고_고정시_물이_발동한다() {
+        for (Tetromino type : Tetromino.values()) {
+            for (int rot = 0; rot < Tetromino.ROTATION_COUNT; rot++) {
+                ItemGameManager game = startWithItem(Item.H2O, type, 10L + rot);
+                assertEquals(Item.H2O, game.getCurrentItem());
+
+                // 회전 적용
+                for (int r = 0; r < rot; r++) {
+                    game.rotateClockwise();
+                }
+
+                // 현재 떨어지는 테트로미노에 H 2칸 + O 1칸이 들어있는지 검증
+                int hCount = 0;
+                int oCount = 0;
+                for (Cell cell : game.getCurrent().cells()) {
+                    Item cellItem = game.getCurrentItemAt(cell);
+                    if (cellItem == Item.H) {
+                        hCount++;
+                    } else if (cellItem == Item.O) {
+                        oCount++;
+                    }
+                }
+                assertEquals(2, hCount, type + " rot=" + rot + ": H2O 아이템 블록에는 H가 2개 들어있어야 함");
+                assertEquals(1, oCount, type + " rot=" + rot + ": H2O 아이템 블록에는 O가 1개 들어있어야 함");
+
+                // 바닥 위에 받침대를 두어 물이 아래로 채워질 빈 공간을 만든 뒤 고정
+                Board board = game.getBoard();
+                for (int c = 2; c <= 7; c++) {
+                    board.fillCell(18, c, Tetromino.T, null);
+                }
+
+                game.hardDrop();
+
+                assertTrue(board.hasWater(), type + " rot=" + rot + ": H2O 아이템 블록은 고정 즉시 물을 생성해야 함");
+                assertTrue(game.getActiveExplosions(System.currentTimeMillis()).isEmpty(),
+                        type + " rot=" + rot + ": H2O 아이템 블록은 H2 폭발이 아니라 물이 발동해야 함");
+            }
+        }
+    }
+
+    @Test
+    void 물아이템_H2O도_홀드했다가_다시_꺼내면_H2개와_O1개가_그대로_유지된다() {
+        ItemGameManager game = startWithItem(Item.H2O, Tetromino.I, 5L);
+        List<Integer> beforeIndices = game.getCurrentItemCells().stream()
+                .map(game.getCurrent().cells()::indexOf)
+                .toList();
+
+        assertTrue(game.hold());
+        assertEquals(Item.H2O, game.getHeldItemType());
+        assertEquals(beforeIndices, game.getHeldItemIndices());
+
+        game.hardDrop();
+        game.getBoard().clear();
+        assertTrue(game.hold());
+        assertEquals(Item.H2O, game.getCurrentItem());
+        assertEquals(beforeIndices, game.getCurrentItemCells().stream()
+                .map(game.getCurrent().cells()::indexOf)
+                .toList());
+    }
+
+    @Test
+    void 물아이템은_중간이_막혀있거나_바닥에_고정되어도_보드_맨밑_빈칸부터_5칸을_채운다() {
+        // 1) 중간 행이 가로 전체로 막혀 있어도 보드 맨 밑(BOTTOM)의 밀폐된 빈칸부터 채워져야 함
+        ItemGameManager blockedGame = startWithItem(Item.H2O, Tetromino.O, 1L);
+        Board blockedBoard = blockedGame.getBoard();
+        // BOTTOM-2(19행)을 가로로 꽉 채워 위아래를 완전히 차단
+        for (int c = 0; c < blockedBoard.width(); c++) {
+            if (c != 9) {
+                blockedBoard.fillCell(BOTTOM - 2, c, Tetromino.T, null);
+            }
+        }
+        // BOTTOM(21행)에 2칸(0열, 8열)만 비워 두고 나머지는 채움, BOTTOM-1(20행)은 전부 비움
+        for (int c = 0; c < blockedBoard.width(); c++) {
+            if (c != 0 && c != 8) {
+                blockedBoard.fillCell(BOTTOM, c, Tetromino.J, null);
+            }
+        }
+        // 위쪽 차단선(19행) 위에서 H2O 블록 고정
+        blockedGame.hardDrop();
+
+        assertTrue(blockedBoard.isWater(BOTTOM, 0), "막혀 있어도 보드 맨 밑 빈칸(21,0)부터 물이 채워져야 함");
+        assertTrue(blockedBoard.isWater(BOTTOM, 8), "막혀 있어도 보드 맨 밑 빈칸(21,8)부터 물이 채워져야 함");
+        int row20Water = 0;
+        for (int c = 0; c < blockedBoard.width(); c++) {
+            if (blockedBoard.isWater(BOTTOM - 1, c)) {
+                row20Water++;
+            }
+        }
+        assertEquals(3, row20Water, "맨 밑 2칸을 채운 뒤 나머지 3칸은 바로 위 행(20행)에 채워져야 함");
+
+        // 2) H2O 블록이 보드 바닥(BOTTOM)에 직접 착지해 O가 BOTTOM에 있고 맨 밑 빈칸이 2칸뿐이어도
+        //    맨 밑 2칸 + 그 위 행(BOTTOM-1) 3칸 = 총 5칸을 채워야 함
+        ItemGameManager floorGame = startWithItem(Item.H2O, Tetromino.O, 2L);
+        Board floorBoard = floorGame.getBoard();
+        // O 블록이 착지할 4~5열과 빈칸 0열, 9열만 비우고 바닥(BOTTOM) 채움
+        for (int c = 0; c < floorBoard.width(); c++) {
+            if (c != 0 && c != 4 && c != 5 && c != 9) {
+                floorBoard.fillCell(BOTTOM, c, Tetromino.L, null);
+            }
+        }
+        floorGame.hardDrop();
+
+        assertTrue(floorBoard.isWater(BOTTOM, 0), "바닥 착지 시에도 맨 밑 남은 빈칸(21,0)이 채워져야 함");
+        assertTrue(floorBoard.isWater(BOTTOM, 9), "바닥 착지 시에도 맨 밑 남은 빈칸(21,9)이 채워져야 함");
+        int upperWater = 0;
+        for (int c = 0; c < floorBoard.width(); c++) {
+            if (floorBoard.isWater(BOTTOM - 1, c)) {
+                upperWater++;
+            }
+        }
+        assertEquals(3, upperWater, "맨 밑 빈칸이 2칸뿐이면 나머지 3칸은 바로 위 행(20행)에 채워져야 함");
+    }
+
+    @Test
+    void 단일_H_근처에_일반블록을_하드드롭해도_H는_폭발하지_않는다() {
+        ItemGameManager game = new ItemGameManager(Difficulty.NORMAL, false, always(Tetromino.O));
+        game.start();
+        Board board = game.getBoard();
+
+        // 보드 바닥에 H 1개만 배치하고, 그 바로 위와 양옆에 일반 블록을 하드드롭
+        board.fillCell(BOTTOM, 4, Tetromino.T, Item.H);
+        game.hardDrop(); // (19~20, 4~5) 바로 위에 하드드롭
+        game.moveLeft();
+        game.moveLeft();
+        game.hardDrop(); // (20~21, 2~3) 왼쪽 바로 옆에 하드드롭
+        game.moveRight();
+        game.moveRight();
+        game.hardDrop(); // (20~21, 6~7) 오른쪽 근처에 하드드롭
+
+        assertEquals(Item.H, board.getItem(BOTTOM, 4), "단일 H는 근처 일반 블록 하드드롭으로 폭발하면 안 됨");
+        assertTrue(game.getActiveExplosions(System.currentTimeMillis()).isEmpty(), "단일 H만 있을 때는 폭발 연출이 없어야 함");
+    }
+
+    @Test
+    void H가_2개인_블록이라도_주변에_O가_있으면_H2_폭발보다_물이_우선_발동한다() {
         ItemGameManager game = null;
         for (long seed = 0; seed < 100; seed++) {
             ItemGameManager candidate = startWithItem(Item.H, Tetromino.O, seed);
-            if (candidate.getCurrentItemCells().size() >= 2) {
+            if (candidate.getCurrentItemCells().size() == 2) {
                 game = candidate;
                 break;
             }
         }
-        assertNotNull(game, "H 셀 2개 이상이 생성되는 시드를 찾지 못함");
-
-        // 1. 같은 블록에 H가 2개 붙은 O 블록을 바닥(20~21행)에 고정 -> 자폭하지 않아야 함
-        game.forceNextItem(Item.L);
-        game.hardDrop();
+        assertNotNull(game, "H 2개 시드를 찾지 못함");
         Board board = game.getBoard();
-        assertEquals(Item.L, game.getCurrentItem());
 
-        int hCountBefore = 0;
-        for (int r = BOTTOM - 1; r <= BOTTOM; r++) {
-            for (int c = 4; c <= 5; c++) {
-                if (board.getItem(r, c) == Item.H) {
-                    hCountBefore++;
-                }
-            }
-        }
-        assertTrue(hCountBefore >= 2, "바닥에 같은 블록 소속 H 2개 이상이 남아 있어야 함");
+        // O 블록(4~5열)이 바닥(20~21행)에 착지할 때 바로 옆(col 3, row 20)에 기존 O 배치 -> 2개 H 모두와 8방향 연결됨
+        board.fillCell(BOTTOM - 1, 3, Tetromino.T, Item.O);
 
-        // 2. 위쪽(18~19행)에 L 아이템 블록을 떨어뜨려 줄 삭제 수행
         game.hardDrop();
-        assertTrue(game.isClearing());
-        game.finishLineClear();
 
-        // 3. L 줄 삭제 이후에도 아래 있던 같은 블록 소속 H들은 자폭하지 않고 그대로 유지되어야 함
-        int hCountAfter = 0;
-        for (int r = 0; r < board.height(); r++) {
+        assertTrue(board.hasWater(), "H 2개 블록이라도 주변에 O가 있으면 H2 폭발 대신 물이 우선 발동해야 함");
+        assertTrue(game.getActiveExplosions(System.currentTimeMillis()).isEmpty(),
+                "물이 우선 발동했으므로 H2 폭발은 발생하면 안 됨");
+        assertNull(board.getItem(BOTTOM - 1, 3), "반응한 O가 소모되어야 함");
+        assertNotNull(board.get(BOTTOM, 4), "폭발하지 않았으므로 착지한 블록도 유지되어야 함");
+    }
+
+    @Test
+    void 메테오는_부딪힌_스택을_3줄_깊이로_파내고_비산_파편은_바깥_방향으로만_날아가며_크레이터로_되튀지_않는다() {
+        ItemGameManager game = startWithItem(Item.M, Tetromino.O, 1L);
+        Board board = game.getBoard();
+
+        // 16~21행(높이 6)에 빽빽한 스택 배치 (벽 col=0, col=9 포함)
+        for (int r = 16; r <= BOTTOM; r++) {
             for (int c = 0; c < board.width(); c++) {
-                if (board.getItem(r, c) == Item.H) {
-                    hCountAfter++;
-                }
+                board.fillCell(r, c, Tetromino.T, null);
             }
         }
-        assertEquals(hCountBefore, hCountAfter, "L 줄 삭제 후 아래에 있던 같은 블록 H가 자폭하면 안 됨");
+        // 메테오를 col=3으로 한 칸 왼쪽 이동 -> (15, 3)에서 (16, 3)에 충돌!
+        // impactRow=16, impactCol=3 -> 5x5 파괴존: rows 14..18, cols 1..5 / 좌측 비산존: col 0 (벽!), 우측 비산존: col 6
+        assertTrue(game.moveLeft());
+        game.hardDrop();
+
+        // 1. 크레이터 내부(rows 16..18, cols 1..5)는 3줄 깊이 x 5열 너비로 완전히 비워져야 함 (벽에서 되튀어 채워지면 안 됨!)
+        for (int r = 16; r <= 18; r++) {
+            for (int c = 1; c <= 5; c++) {
+                assertNull(board.get(r, c), "메테오 5x5 크레이터(" + r + "," + c + ")가 비어있어야 함");
+            }
+        }
+
+        // 2. 날아간 모든 파편은 반드시 바깥쪽(impactCol=3 기준 우측 col 6 -> col 7..9)으로만 이동해야 함
+        long now = System.currentTimeMillis();
+        List<ItemGameManager.MeteorFragment> fragments = game.getActiveMeteorFragments(now);
+        assertFalse(fragments.isEmpty(), "우측 비산존(col 6)의 셀들이 바깥쪽으로 비산되어야 함");
+        for (ItemGameManager.MeteorFragment f : fragments) {
+            if (f.from().col() > 3) {
+                assertTrue(f.to().col() > f.from().col(),
+                        "우측 파편은 반드시 오른쪽 바깥으로만 날아가야 함: " + f.from() + " -> " + f.to());
+            } else if (f.from().col() < 3) {
+                assertTrue(f.to().col() < f.from().col(),
+                        "좌측 파편은 반드시 왼쪽 바깥으로만 날아가야 함: " + f.from() + " -> " + f.to());
+            }
+        }
+        assertFalse(game.getActiveMeteorImpacts(now).isEmpty(), "메테오 5x5 충격파 연출이 등록되어야 함");
+    }
+
+    @Test
+    void 아이템은_모든_테트로미노를_회전해도_최초_부착된_물리_셀에_그대로_고정된다() {
+        for (Tetromino type : Tetromino.values()) {
+            // 1) 모든 회전 상태에서 각 셀 인덱스 i가 정확히 90° 시계 방향 회전 (row, col) -> (col, size-1-row)을 따르는지 검증
+            for (int rot = 0; rot < Tetromino.ROTATION_COUNT; rot++) {
+                List<Cell> cur = type.cells(rot);
+                List<Cell> next = type.cells(rot + 1);
+                for (int i = 0; i < Tetromino.CELL_COUNT; i++) {
+                    Cell expected = new Cell(cur.get(i).col(), type.size() - 1 - cur.get(i).row());
+                    assertEquals(expected, next.get(i),
+                            type + " rot=" + rot + " index=" + i + "의 회전 후 물리 셀 위치가 어긋남");
+                }
+            }
+
+            // 2) 실제 아이템 블록(L)을 4번 시계 방향 회전시켜도 최초 셀 인덱스의 물리 셀을 그대로 따라 회전하는지 검증
+            ItemGameManager game = startWithItem(Item.L, type, 7L);
+            game.softDrop();
+            game.softDrop();
+            for (int step = 0; step < 4; step++) {
+                Block beforeBlock = game.getCurrent();
+                Cell beforeItemCell = game.getCurrentItemCells().get(0);
+                int relRow = beforeItemCell.row() - beforeBlock.row();
+                int relCol = beforeItemCell.col() - beforeBlock.col();
+
+                assertTrue(game.rotateClockwise());
+                Block afterBlock = game.getCurrent();
+                Cell afterItemCell = game.getCurrentItemCells().get(0);
+                int expectedRelRow = relCol;
+                int expectedRelCol = type.size() - 1 - relRow;
+
+                assertEquals(expectedRelRow, afterItemCell.row() - afterBlock.row(),
+                        type + " step=" + step + " 회전 후 아이템 상대 행이 최초 셀을 따라가야 함");
+                assertEquals(expectedRelCol, afterItemCell.col() - afterBlock.col(),
+                        type + " step=" + step + " 회전 후 아이템 상대 열이 최초 셀을 따라가야 함");
+            }
+        }
     }
 
     @Test

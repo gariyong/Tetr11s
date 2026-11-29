@@ -132,7 +132,7 @@ class BoardSnapshotTest {
         BoardSnapshot s = BoardSnapshot.of(game);
 
         for (Cell cell : game.getCurrent().cells()) {
-            Item expected = itemCells.contains(cell) ? item : null;
+            Item expected = game.getCurrentItemAt(cell);
             assertEquals(expected, s.itemAt(view(cell), cell.col()));
         }
     }

@@ -155,6 +155,6 @@ class WallKickTest {
         assertTrue(game.rotateClockwise());
         assertEquals(before.row(), game.getCurrent().row());
         assertEquals(before.col(), game.getCurrent().col());
-        assertEquals(before.cells(), game.getCurrent().cells());
+        assertEquals(java.util.Set.copyOf(before.cells()), java.util.Set.copyOf(game.getCurrent().cells()));
     }
 }

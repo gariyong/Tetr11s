@@ -59,6 +59,8 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.media.AudioEqualizer;
+import javafx.scene.media.EqualizerBand;
 import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
@@ -960,7 +962,7 @@ public class SettingsView extends StackPane {
         return tickerPane;
     }
 
-    // 셔터 오픈 애니메이션 + 효과음(6초 파일의 2초 지점부터 재생)
+    // 셔터 오픈 애니메이션 + 효과음(6초 파일의 2초 지점부터 재생, 철문 1초 추가 유지 후 오픈)
     private void startShutterOpenSequence() {
         playShutterSoundFromTwoSeconds();
 
@@ -978,23 +980,28 @@ public class SettingsView extends StackPane {
                         new KeyValue(shutterView.translateYProperty(), 0),
                         new KeyValue(shutterView.translateXProperty(), 0),
                         new KeyValue(screenStack.translateYProperty(), 0)),
-                new KeyFrame(Duration.millis(110),
+                // 설정 진입 시 철문이 닫힌 상태를 1초 더 유지
+                new KeyFrame(Duration.millis(1000),
+                        new KeyValue(shutterView.translateYProperty(), 0),
+                        new KeyValue(shutterView.translateXProperty(), 0),
+                        new KeyValue(screenStack.translateYProperty(), 0)),
+                new KeyFrame(Duration.millis(1110),
                         new KeyValue(shutterView.translateYProperty(), -4),
                         new KeyValue(shutterView.translateXProperty(), -1.2)),
-                new KeyFrame(Duration.millis(260),
+                new KeyFrame(Duration.millis(1260),
                         new KeyValue(shutterView.translateXProperty(), 1.4)),
-                new KeyFrame(Duration.millis(430),
+                new KeyFrame(Duration.millis(1430),
                         new KeyValue(shutterView.translateXProperty(), -1.1)),
-                new KeyFrame(Duration.millis(620),
+                new KeyFrame(Duration.millis(1620),
                         new KeyValue(shutterView.translateXProperty(), 1.0)),
-                new KeyFrame(Duration.millis(820),
+                new KeyFrame(Duration.millis(1820),
                         new KeyValue(shutterView.translateYProperty(), -BASE_HEIGHT, heavySlide),
                         new KeyValue(shutterView.translateXProperty(), 0),
                         new KeyValue(screenStack.translateYProperty(), 0)),
                 // 셔터가 끝까지 올라가며 '텅' 걸리는 미세 반동
-                new KeyFrame(Duration.millis(870),
+                new KeyFrame(Duration.millis(1870),
                         new KeyValue(screenStack.translateYProperty(), 2.8, Interpolator.EASE_OUT)),
-                new KeyFrame(Duration.millis(960),
+                new KeyFrame(Duration.millis(1960),
                         new KeyValue(screenStack.translateYProperty(), 0, Interpolator.EASE_IN))
         );
         shutterTimeline.setOnFinished(event -> {
@@ -1020,13 +1027,17 @@ public class SettingsView extends StackPane {
             MediaPlayer created = new MediaPlayer(media);
             Duration startAt = Duration.seconds(2.0);
             created.setStartTime(startAt);
-            double vol = Math.max(0.25, BgmManager.getVolume());
-            created.setVolume(Math.min(1.0, vol));
+            // 기존 대비 3배 증폭: MediaPlayer 볼륨 상한(1.0) + 이퀄라이저 전 대역 게인 부스트(+9.54dB ≈ 3x)
+            double boosted = Math.max(0.25, BgmManager.getVolume()) * 3.0;
+            created.setVolume(Math.min(1.0, boosted));
+            double gainDb = Math.min(EqualizerBand.MAX_GAIN, 9.54);
+            applyShutterGain(created, gainDb);
             created.setOnReady(() -> {
                 if (stopped) {
                     disposeShutterAudio();
                     return;
                 }
+                applyShutterGain(created, gainDb);
                 created.seek(startAt);
                 created.play();
             });
@@ -1035,6 +1046,17 @@ public class SettingsView extends StackPane {
             shutterPlayer = created;
         } catch (RuntimeException ignored) {
             // 오디오 장치가 없는 환경에서도 설정 화면은 정상 표시한다.
+        }
+    }
+
+    private static void applyShutterGain(MediaPlayer player, double gainDb) {
+        AudioEqualizer equalizer = player.getAudioEqualizer();
+        if (equalizer == null) {
+            return;
+        }
+        equalizer.setEnabled(true);
+        for (EqualizerBand band : equalizer.getBands()) {
+            band.setGain(gainDb);
         }
     }
 

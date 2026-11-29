@@ -84,7 +84,8 @@ public class BoardView extends Canvas {
 
                 // 빈칸처리, 물블럭 처리, 가비지 블럭 처리, 일반블럭 처리 분기
                 Tetromino type = board.get(boardRow, c);
-                if (type == null || hiddenTargets.contains(new Cell(boardRow, c))) {
+                boolean hiddenLanding = hiddenTargets.contains(new Cell(boardRow, c));
+                if (type == null || hiddenLanding) {
                     set(r, c, EMPTY, BACKGROUND_COLOR, null);
                 } else if (board.isWater(boardRow, c)) {
                     boolean waterAbove = boardRow > 0 && board.isWater(boardRow - 1, c)
@@ -95,9 +96,11 @@ public class BoardView extends Canvas {
                 } else {
                     set(r, c, palette.getSymbol(type), palette.getColor(type), type);
                 }
-                Item item = board.getItem(boardRow, c);
-                if (item != null) {
-                    drawItem(r, c, item);
+                if (!hiddenLanding) {
+                    Item item = board.getItem(boardRow, c);
+                    if (item != null) {
+                        drawItem(r, c, item);
+                    }
                 }
             }
         }
@@ -128,14 +131,21 @@ public class BoardView extends Canvas {
             // 3. 현재 블럭
             for (Cell cell : current.cells()) {
                 draw(cell, palette.getSymbol(current.type()), palette.getColor(current.type()), current.type());
-                if (game instanceof ItemGameManager itemGame && itemGame.getCurrentItem() != null
-                        && itemGame.getCurrentItemCells().contains(cell)) {
-                    drawItem(cell.row() - Board.BUFFER_ROWS, cell.col(), itemGame.getCurrentItem());
+                if (game instanceof ItemGameManager itemGame) {
+                    Item cellItem = itemGame.getCurrentItemAt(cell);
+                    if (cellItem != null) {
+                        drawItem(cell.row() - Board.BUFFER_ROWS, cell.col(), cellItem);
+                    }
                 }
             }
         }
 
-        // 4. 메테오 대각선 비산 파편 및 수소폭탄 폭발 연출
+        // 4. 메테오 충격파·비산 파편 및 수소폭탄 폭발 연출
+        if (game instanceof ItemGameManager itemGame) {
+            for (ItemGameManager.MeteorImpact m : itemGame.getActiveMeteorImpacts(nowMs)) {
+                drawMeteorImpact(m, nowMs);
+            }
+        }
         for (ItemGameManager.MeteorFragment f : activeFragments) {
             drawMeteorFragment(f, nowMs);
         }
@@ -317,6 +327,7 @@ public class BoardView extends Canvas {
                 case H -> Color.WHITE;
                 case O -> Color.LIGHTBLUE;
                 case M -> Color.RED;
+                case H2O -> Color.DEEPSKYBLUE;
             };
             graphics.setFill(itemColor.deriveColor(0, 1, 1, 0.85));
             graphics.fillRect(x, y, size, size);
@@ -329,22 +340,51 @@ public class BoardView extends Canvas {
         graphics.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
     }
 
-    /** 수소폭탄(H2) 3x3 폭발을 원형 섬광으로 그린다. */
-    private void drawExplosion(ItemGameManager.ExplosionEffect e, long nowMs) {
+    /** 메테오 5x5 충돌 충격파를 붉은/주황 원형 섬광으로 그린다. */
+    private void drawMeteorImpact(ItemGameManager.MeteorImpact m, long nowMs) {
         double progress = Math.max(0.0, Math.min(1.0,
-                (double) (nowMs - e.startMs()) / ItemGameManager.EXPLOSION_DURATION_MS));
-        double visRow = e.row() - Board.BUFFER_ROWS;
-        double cx = PADDING + (e.col() + 0.5) * CELL_SIZE;
+                (double) (nowMs - m.startMs()) / ItemGameManager.METEOR_IMPACT_DURATION_MS));
+        double easeOut = 1.0 - Math.pow(1.0 - progress, 2);
+        double visRow = m.row() - Board.BUFFER_ROWS;
+        double cx = PADDING + (m.col() + 0.5) * CELL_SIZE;
         double cy = ORIGIN_Y + (visRow + 0.5) * CELL_SIZE;
-        double radius = CELL_SIZE * (0.6 + progress * 1.4);
+        double radius = CELL_SIZE * (1.2 + easeOut * 1.9);
         double alpha = 1.0 - progress;
 
         graphics.setFill(new javafx.scene.paint.RadialGradient(
                 0, 0, cx, cy, radius, false, javafx.scene.paint.CycleMethod.NO_CYCLE,
-                new javafx.scene.paint.Stop(0.0, Color.rgb(255, 255, 240, alpha)),
-                new javafx.scene.paint.Stop(0.5, Color.rgb(255, 190, 50, alpha * 0.85)),
-                new javafx.scene.paint.Stop(1.0, Color.rgb(255, 60, 20, 0.0))));
+                new javafx.scene.paint.Stop(0.0, Color.rgb(255, 240, 180, alpha * 0.95)),
+                new javafx.scene.paint.Stop(0.6, Color.rgb(255, 110, 30, alpha * 0.8)),
+                new javafx.scene.paint.Stop(1.0, Color.rgb(200, 20, 10, 0.0))));
         graphics.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+
+        graphics.setStroke(Color.rgb(255, 170, 80, alpha * 0.9));
+        graphics.setLineWidth(2.5);
+        graphics.strokeOval(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
+
+    /** 수소폭탄(H2) 7x7 폭발을 원형 섬광과 충격파 링으로 그린다. */
+    private void drawExplosion(ItemGameManager.ExplosionEffect e, long nowMs) {
+        double progress = Math.max(0.0, Math.min(1.0,
+                (double) (nowMs - e.startMs()) / ItemGameManager.EXPLOSION_DURATION_MS));
+        double easeOut = 1.0 - Math.pow(1.0 - progress, 2);
+        double visRow = e.row() - Board.BUFFER_ROWS;
+        double cx = PADDING + (e.col() + 0.5) * CELL_SIZE;
+        double cy = ORIGIN_Y + (visRow + 0.5) * CELL_SIZE;
+        double radius = CELL_SIZE * (1.6 + easeOut * 2.6);
+        double alpha = 1.0 - progress;
+
+        graphics.setFill(new javafx.scene.paint.RadialGradient(
+                0, 0, cx, cy, radius, false, javafx.scene.paint.CycleMethod.NO_CYCLE,
+                new javafx.scene.paint.Stop(0.0, Color.rgb(255, 255, 245, alpha)),
+                new javafx.scene.paint.Stop(0.55, Color.rgb(255, 210, 70, alpha * 0.9)),
+                new javafx.scene.paint.Stop(0.85, Color.rgb(255, 90, 25, alpha * 0.65)),
+                new javafx.scene.paint.Stop(1.0, Color.rgb(255, 40, 10, 0.0))));
+        graphics.fillOval(cx - radius, cy - radius, radius * 2, radius * 2);
+
+        graphics.setStroke(Color.rgb(255, 240, 170, alpha));
+        graphics.setLineWidth(3.0);
+        graphics.strokeOval(cx - radius, cy - radius, radius * 2, radius * 2);
     }
 
     private void drawItem(int r, int c, Item item) {
@@ -360,6 +400,7 @@ public class BoardView extends Canvas {
             case H -> Color.WHITE;
             case O -> Color.LIGHTBLUE;
             case M -> Color.RED;
+            case H2O -> Color.DEEPSKYBLUE;
         };
         if (item == Item.M) {
             graphics.setFill(new javafx.scene.paint.RadialGradient(0, 0, x + size / 2, y + size / 2,
