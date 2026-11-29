@@ -45,6 +45,14 @@
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- 추가: 화면 테스트를 창 없이 돌리기 위한 JavaFX 헤드리스 플랫폼 (테스트 전용) -->
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>openjfx-monocle</artifactId>
+            <version>21.0.2</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -61,21 +69,11 @@
                 <version>3.5.2</version>
             </plugin>
 
-            <!-- 추가: 테스트 커버리지 (target/site/jacoco/index.html) -->
+            <!-- 추가: 테스트 커버리지 (target/site/jacoco/index.html). 화면 코드까지 포함한 전체(full) 기준으로 측정한다 -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.12</version>
-                <configuration>
-                    <excludes>
-                        <exclude>com/tetr11s/Main.class</exclude>
-                        <exclude>com/tetr11s/TetrisApp.class</exclude>
-                        <exclude>com/tetr11s/app/**</exclude>
-                        <exclude>com/tetr11s/game/view/**</exclude>
-                        <exclude>com/tetr11s/game/controller/GameController*.class</exclude>
-                        <exclude>com/tetr11s/game/controller/P2PBattleController*.class</exclude>
-                    </excludes>
-                </configuration>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>
@@ -85,6 +83,25 @@
                         <id>report</id>
                         <phase>test</phase>
                         <goals><goal>report</goal></goals>
+                    </execution>
+                    <!-- mvn verify: 전체 라인 커버리지가 70%보다 낮으면 빌드 실패 (기말 요구사항) -->
+                    <execution>
+                        <id>check</id>
+                        <goals><goal>check</goal></goals>
+                        <configuration>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>0.70</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>
