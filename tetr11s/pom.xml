@@ -164,7 +164,7 @@
                                         <argument>--input</argument><argument>${project.build.directory}/dist-input</argument>
                                         <argument>--main-jar</argument><argument>${project.build.finalName}.jar</argument>
                                         <argument>--main-class</argument><argument>${main.class}</argument>
-                                        <argument>--icon</argument><argument>${project.basedir}/packaging/tetr11s.ico</argument>
+                                        <argument>--icon</argument><argument>${project.basedir}/packaging/${dist.icon}</argument>
                                         <argument>--java-options</argument><argument>-Dfile.encoding=UTF-8</argument>
                                         <argument>--dest</argument><argument>${project.build.directory}/dist</argument>
                                     </arguments>
@@ -175,5 +175,25 @@
                 </plugins>
             </build>
         </profile>
+
+        <profile>
+        <id>icon-mac</id>
+        <activation>
+            <os><family>mac</family></os>
+        </activation>
+        <properties>
+            <dist.icon>tetr11s.icns</dist.icon>
+        </properties>
+    </profile>
+
+    <profile>
+        <id>icon-windows</id>
+        <activation>
+            <os><family>windows</family></os>
+        </activation>
+        <properties>
+            <dist.icon>tetr11s.ico</dist.icon>
+        </properties>
+    </profile>
     </profiles>
 </project>
