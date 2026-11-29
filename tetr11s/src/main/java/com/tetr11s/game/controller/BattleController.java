@@ -7,6 +7,7 @@ import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.view.BattleView;
 
 import javafx.animation.AnimationTimer;
+import javafx.application.Platform;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 
@@ -15,14 +16,20 @@ import javafx.scene.input.KeyEvent;
  *
  * 싱글 모드와 동일하게 대전 중 ESC를 누르면 일시정지(PAUSED)되고,
  * 일시정지 상태에서 Enter를 누르면 재개, ESC를 한 번 더 누르면 시작 메뉴로 종료한다.
+ * 대전 종료 후에는 승자를 표시하고, 스코어보드 기록 없이 일반 게임 종료와 동일하게
+ * 다시 대전 / 시작 메뉴로 / 게임 종료를 선택할 수 있다.
  */
 public class BattleController {
+
+    // 대전 종료 직후 눌려 있던 조작 키(특히 P2 하드드롭 Enter)가 결과 메뉴를 바로 실행하는 것을 막는다
+    private static final long RESULT_INPUT_GUARD_MS = 350L;
 
     private final BattleManager battle;
     private final BattleView view;
     private final BattleKeyBindings bindings;
     private final Runnable onExit;
     private final Runnable onRestart;
+    private final Runnable onQuitApp;
 
     private final PlayerRunner player1;
     private final PlayerRunner player2;
@@ -30,14 +37,24 @@ public class BattleController {
 
     private long lastFrameMs;
     private boolean paused;
+    private boolean finishedShown;
+    private long finishedAtMs;
 
     public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
                             Runnable onExit, Runnable onRestart) {
+        this(battle, view, bindings, onExit, onRestart, Platform::exit);
+    }
+
+    public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
+                            Runnable onExit, Runnable onRestart, Runnable onQuitApp) {
         this.battle = Objects.requireNonNull(battle, "battle");
         this.view = Objects.requireNonNull(view, "view");
         this.bindings = Objects.requireNonNull(bindings, "bindings");
         this.onExit = Objects.requireNonNull(onExit, "onExit");
         this.onRestart = Objects.requireNonNull(onRestart, "onRestart");
+        this.onQuitApp = Objects.requireNonNull(onQuitApp, "onQuitApp");
+
+        this.view.setResultMenuActions(this.onRestart, this.onExit, this.onQuitApp);
 
         this.player1 = new PlayerRunner(battle.getPlayer1());
         this.player2 = new PlayerRunner(battle.getPlayer2());
@@ -53,6 +70,9 @@ public class BattleController {
     public void start() {
         battle.start();
         paused = false;
+        finishedShown = false;
+        finishedAtMs = 0L;
+        view.setResultMenuSelection(0);
         long now = nowMillis();
         lastFrameMs = now;
         player1.reset(now);
@@ -64,6 +84,7 @@ public class BattleController {
     public void stop() {
         gameLoop.stop();
         paused = false;
+        finishedShown = false;
         player1.clearKeys();
         player2.clearKeys();
     }
@@ -71,14 +92,22 @@ public class BattleController {
     public void onKeyPressed(KeyEvent event) {
         KeyCode code = event.getCode();
 
-        // 1. 대전 종료 상태: ESC → 시작 메뉴, ENTER → 재대전
+        // 1. 대전 종료 상태: ↑↓ 메뉴 이동, Enter 확인, Esc 시작 메뉴로
         if (battle.isFinished()) {
-            if (code == KeyCode.ESCAPE) {
-                event.consume();
-                onExit.run();
-            } else if (code == KeyCode.ENTER) {
-                event.consume();
-                onRestart.run();
+            event.consume();
+            if (!finishedShown) {
+                markFinished(nowMillis());
+            }
+            if (nowMillis() - finishedAtMs < RESULT_INPUT_GUARD_MS) {
+                return;
+            }
+            switch (code) {
+                case UP -> view.moveResultMenuSelection(-1);
+                case DOWN -> view.moveResultMenuSelection(1);
+                case ENTER -> view.activateSelectedResultAction();
+                case ESCAPE -> onExit.run();
+                default -> {
+                }
             }
             return;
         }
@@ -104,11 +133,11 @@ public class BattleController {
         bindings.inputFor(code).ifPresent(input -> {
             event.consume();
             PlayerRunner runner = runnerFor(input.player());
-            if (runner.onPress(input.action(), nowMillis())) {
+            long now = nowMillis();
+            if (runner.onPress(input.action(), now)) {
                 battle.update(0);
                 if (battle.isFinished()) {
-                    player1.cancelRepeats();
-                    player2.cancelRepeats();
+                    markFinished(now);
                 }
                 syncAndRefresh();
             }
@@ -162,8 +191,7 @@ public class BattleController {
         battle.update(elapsed);
 
         if (battle.isFinished()) {
-            player1.cancelRepeats();
-            player2.cancelRepeats();
+            markFinished(now);
             syncAndRefresh();
             return;
         }
@@ -171,6 +199,16 @@ public class BattleController {
         if (changed1 || changed2 || battle.getMode() == BattleMode.TIME_LIMIT) {
             syncAndRefresh();
         }
+    }
+
+    private void markFinished(long now) {
+        if (!finishedShown) {
+            finishedShown = true;
+            finishedAtMs = now;
+            view.setResultMenuSelection(0);
+        }
+        player1.clearKeys();
+        player2.clearKeys();
     }
 
     private PlayerRunner runnerFor(int player) {

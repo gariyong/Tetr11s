@@ -1,5 +1,6 @@
 package com.tetr11s.game.view;
 
+import java.util.List;
 import java.util.Objects;
 
 import com.tetr11s.game.battle.BattleManager;
@@ -10,6 +11,7 @@ import com.tetr11s.settings.DefaultPalette;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -38,6 +40,15 @@ public class BattleView extends StackPane {
     private static final Color P2_ACCENT = Color.rgb(255, 145, 95);
     private static final Color DRAW_COLOR = Color.rgb(245, 220, 90);
     private static final Color URGENT_COLOR = Color.rgb(255, 90, 90);
+    private static final List<String> RESULT_MENU_LABELS = List.of("다시 대전", "시작 메뉴로", "게임 종료");
+    private static final String MENU_ITEM_STYLE =
+            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 8 0 8 0; "
+            + "-fx-font-family: 'Malgun Gothic'; -fx-font-size: 18px; "
+            + "-fx-text-fill: #b4b4c8; -fx-background-radius: 6;";
+    private static final String MENU_ITEM_SELECTED_STYLE =
+            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 8 0 8 0; "
+            + "-fx-font-family: 'Malgun Gothic'; -fx-font-size: 18px; -fx-font-weight: bold; "
+            + "-fx-background-color: #f0f000; -fx-text-fill: #12121c; -fx-background-radius: 6;";
 
     private final BattleManager battle;
     private final BattlePlayerView p1View;
@@ -46,7 +57,11 @@ public class BattleView extends StackPane {
     private final VBox resultOverlay;
     private final Label winnerLabel;
     private final Label resultDetailLabel;
+    private final VBox resultMenuBox;
+    private final List<Label> resultMenuItems;
     private final Label actionHintLabel;
+    private List<Runnable> resultMenuActions = List.of();
+    private int selectedResultIndex;
     private boolean paused;
 
     public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings) {
@@ -109,11 +124,30 @@ public class BattleView extends StackPane {
         resultDetailLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 18));
         resultDetailLabel.setTextFill(Color.rgb(220, 224, 240));
 
-        this.actionHintLabel = new Label("Enter : 다시 대전     |     Esc : 시작 메뉴");
+        this.resultMenuItems = RESULT_MENU_LABELS.stream().map(Label::new).toList();
+        for (int i = 0; i < resultMenuItems.size(); i++) {
+            int index = i;
+            Label item = resultMenuItems.get(i);
+            item.setCursor(Cursor.HAND);
+            item.setOnMouseEntered(event -> setResultMenuSelection(index));
+            item.setOnMouseClicked(event -> {
+                if (index < resultMenuActions.size()) {
+                    resultMenuActions.get(index).run();
+                }
+            });
+        }
+        this.resultMenuBox = new VBox(8);
+        resultMenuBox.setAlignment(Pos.CENTER);
+        resultMenuBox.getChildren().addAll(resultMenuItems);
+        resultMenuBox.setVisible(false);
+        resultMenuBox.setManaged(false);
+        setResultMenuSelection(0);
+
+        this.actionHintLabel = new Label("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
         actionHintLabel.setFont(Font.font("Malgun Gothic", 15));
         actionHintLabel.setTextFill(Color.rgb(175, 180, 200));
 
-        VBox card = new VBox(14, winnerLabel, resultDetailLabel, actionHintLabel);
+        VBox card = new VBox(14, winnerLabel, resultDetailLabel, resultMenuBox, actionHintLabel);
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(32, 48, 32, 48));
         card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
@@ -141,6 +175,34 @@ public class BattleView extends StackPane {
         return p2View;
     }
 
+    /** 결과 오버레이 메뉴(다시 대전 / 시작 메뉴로 / 게임 종료)의 클릭 동작을 연결한다. */
+    public void setResultMenuActions(Runnable onRestart, Runnable onStartMenu, Runnable onExitApp) {
+        this.resultMenuActions = List.of(
+                Objects.requireNonNull(onRestart, "onRestart"),
+                Objects.requireNonNull(onStartMenu, "onStartMenu"),
+                Objects.requireNonNull(onExitApp, "onExitApp"));
+    }
+
+    /** 결과 오버레이 메뉴의 선택 항목(0~2)을 강조 표시한다. */
+    public void setResultMenuSelection(int index) {
+        this.selectedResultIndex = Math.floorMod(index, resultMenuItems.size());
+        for (int i = 0; i < resultMenuItems.size(); i++) {
+            resultMenuItems.get(i).setStyle(i == selectedResultIndex ? MENU_ITEM_SELECTED_STYLE : MENU_ITEM_STYLE);
+        }
+    }
+
+    /** 결과 오버레이 메뉴에서 현재 선택된 인덱스를 delta만큼 이동한다. */
+    public void moveResultMenuSelection(int delta) {
+        setResultMenuSelection(selectedResultIndex + delta);
+    }
+
+    /** 결과 오버레이 메뉴에서 현재 선택된 항목의 동작을 실행한다. */
+    public void activateSelectedResultAction() {
+        if (selectedResultIndex >= 0 && selectedResultIndex < resultMenuActions.size()) {
+            resultMenuActions.get(selectedResultIndex).run();
+        }
+    }
+
     /** 대전 일시정지 표시 여부를 설정한다. 다음 refresh()부터 반영된다. */
     public void setPaused(boolean paused) {
         this.paused = paused;
@@ -163,6 +225,7 @@ public class BattleView extends StackPane {
             showPaused();
         } else {
             resultOverlay.setVisible(false);
+            resultOverlay.setMouseTransparent(true);
         }
     }
 
@@ -170,7 +233,10 @@ public class BattleView extends StackPane {
         winnerLabel.setText("PAUSED");
         winnerLabel.setTextFill(DRAW_COLOR);
         resultDetailLabel.setText("대전이 일시정지되었습니다");
+        resultMenuBox.setVisible(false);
+        resultMenuBox.setManaged(false);
         actionHintLabel.setText("Enter / P : 계속하기     |     Esc : 시작 메뉴로 나가기");
+        resultOverlay.setMouseTransparent(true);
         resultOverlay.setVisible(true);
     }
 
@@ -191,7 +257,10 @@ public class BattleView extends StackPane {
         }
         resultDetailLabel.setText(String.format("P1 %,d점   vs   P2 %,d점",
                 battle.getPlayer1().getScore(), battle.getPlayer2().getScore()));
-        actionHintLabel.setText("Enter : 다시 대전     |     Esc : 시작 메뉴");
+        resultMenuBox.setVisible(true);
+        resultMenuBox.setManaged(true);
+        actionHintLabel.setText("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
+        resultOverlay.setMouseTransparent(false);
         resultOverlay.setVisible(true);
     }
 
