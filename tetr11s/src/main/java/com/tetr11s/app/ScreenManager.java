@@ -194,7 +194,9 @@ public class ScreenManager {
         // 1. 모드에 따라 일반 GameManager 또는 ItemGameManager를 동적으로 생성
         GameManager game;
         if (isItemMode) {
-            game = new ItemGameManager(difficulty, SettingsStore.loadItemBugMode());
+            // 릴리즈 빌드: 버그판 토글을 숨겼으므로, 예전에 저장된 버그판 설정이 남아 있어도 항상 정상 규칙으로 시작한다
+            // game = new ItemGameManager(difficulty, SettingsStore.loadItemBugMode());
+            game = new ItemGameManager(difficulty, false);
         } else {
             game = new GameManager(difficulty);
         }
