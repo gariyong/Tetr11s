@@ -15,8 +15,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.tetr11s.fx.FxTestBase;
+import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.view.BattleView;
+import com.tetr11s.settings.SettingsStore;
 
 import javafx.scene.Group;
 import javafx.scene.Parent;
@@ -24,7 +26,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
-/** AI 대전 화면 흐름: 대전 모드 메뉴에서 AI 대전으로 들어가 모드를 고르면 AI 대전 화면이 뜨는지 확인한다 */
+/** AI 대전 화면 흐름: 대전 모드 메뉴 → AI 대전 → 모드 → AI 난이도를 고르면 AI 대전 화면이 뜨는지 확인한다 */
 class AiBattleFlowTest extends FxTestBase {
 
     private Stage stage;
@@ -80,10 +82,33 @@ class AiBattleFlowTest extends FxTestBase {
         assertEquals("Tetr11s - AI 대전", title());
 
         menuKey(KeyCode.ENTER);                    // 첫 항목: 일반 대전
+        assertEquals("Tetr11s - AI 난이도", title());
+
+        menuKey(KeyCode.DOWN);
+        menuKey(KeyCode.DOWN);
+        menuKey(KeyCode.ENTER);                    // 세 번째 항목: Hard
         assertEquals("Tetr11s - AI 대전 (" + BattleMode.NORMAL.displayName() + ")", title());
         Parent battle = content();
         assertInstanceOf(BattleView.class, battle);
         assertTrue(hasText(battle, "AI가 조작합니다"));
+        assertTrue(hasText(battle, "AI: " + Difficulty.HARD.displayName()));
+    }
+
+    @Test
+    void AI_난이도_메뉴에서_Esc를_누르면_모드_선택으로_돌아간다() {
+        runFx(() -> screens.showAiLevelMenu(BattleMode.ITEM));
+        assertEquals("Tetr11s - AI 난이도", title());
+
+        menuKey(KeyCode.ESCAPE);
+        assertEquals("Tetr11s - AI 대전", title());
+    }
+
+    @Test
+    void 게임_속도는_설정_난이도를_AI_세기는_고른_난이도를_따른다() {
+        SettingsStore.saveDifficulty(Difficulty.HARD);
+        runFx(() -> screens.showAiBattle(BattleMode.NORMAL, Difficulty.EASY));
+
+        assertTrue(hasText(content(), "(" + Difficulty.HARD.displayName() + ") · AI: " + Difficulty.EASY.displayName()));
     }
 
     @Test
@@ -98,7 +123,7 @@ class AiBattleFlowTest extends FxTestBase {
     @Test
     void AI_대전도_모드마다_창_제목이_다르다() {
         for (BattleMode mode : BattleMode.values()) {
-            runFx(() -> screens.showBattle(mode, true));
+            runFx(() -> screens.showAiBattle(mode, Difficulty.NORMAL));
             assertEquals("Tetr11s - AI 대전 (" + mode.displayName() + ")", title());
         }
     }
@@ -110,5 +135,6 @@ class AiBattleFlowTest extends FxTestBase {
         Parent battle = content();
         assertTrue(hasText(battle, "PLAYER 2"));
         assertFalse(hasText(battle, "AI가 조작합니다"));
+        assertFalse(hasText(battle, "AI:"));
     }
 }

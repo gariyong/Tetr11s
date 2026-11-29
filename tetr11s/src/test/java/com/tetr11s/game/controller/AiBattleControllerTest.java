@@ -65,7 +65,7 @@ class AiBattleControllerTest extends FxTestBase {
         battle = new BattleManager(BattleMode.NORMAL, p1, p2, 120_000);
         runFx(() -> {
             BattleKeyBindings bindings = new BattleKeyBindings();
-            view = new BattleView(battle, new DefaultPalette(), bindings, true);
+            view = new BattleView(battle, new DefaultPalette(), bindings, Difficulty.HARD);
             controller = new BattleController(battle, view, bindings,
                     () -> exits++, () -> { }, () -> { }, bot);
             stage = new Stage();
@@ -174,6 +174,7 @@ class AiBattleControllerTest extends FxTestBase {
         startAiBattle(SLEEPY_BOT);
 
         assertTrue(hasText(view, "AI 대전 · " + BattleMode.NORMAL.displayName()));
+        assertTrue(hasText(view, "AI: " + Difficulty.HARD.displayName()), "상단에 AI 난이도");
         assertTrue(hasText(view, "AI가 조작합니다"));
         assertTrue(hasText(view, "A·Left / D·Right : 이동"), "기본 키: P1 A/D, P2 ←/→");
         assertFalse(hasText(view, "PLAYER 2"));

@@ -30,6 +30,17 @@ class AiProfileTest {
     }
 
     @Test
+    void everyLevelHasItsOwnDescription() {
+        java.util.Set<String> descriptions = new java.util.HashSet<>();
+        for (Difficulty level : Difficulty.values()) {
+            String description = AiProfile.descriptionFor(level);
+            assertFalse(description.isBlank(), level + " 설명이 비어 있음");
+            descriptions.add(description);
+        }
+        assertTrue(descriptions.size() == Difficulty.values().length, "난이도마다 설명이 달라야 함");
+    }
+
+    @Test
     void rejectsInvalidValues() {
         assertThrows(IllegalArgumentException.class, () -> new AiProfile(0L, 0.1, false, false));
         assertThrows(IllegalArgumentException.class, () -> new AiProfile(100L, -0.1, false, false));

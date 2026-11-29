@@ -3,6 +3,7 @@ package com.tetr11s.game.view;
 import java.util.List;
 import java.util.Objects;
 
+import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.battle.BattleResult;
@@ -69,16 +70,19 @@ public class BattleView extends StackPane {
     private boolean paused;
 
     public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings) {
-        this(battle, palette, bindings, false);
+        this(battle, palette, bindings, null);
     }
 
     /**
-     * @param vsAi AI 대전이면 true: 플레이어 2를 "AI"로 표시하고, 플레이어 1 안내에 두 키 묶음을 함께 보여 준다
+     * @param aiLevel AI 대전이면 AI 난이도, 2인 대전이면 null.
+     *                AI 대전에서는 플레이어 2를 "AI"로 표시하고, 플레이어 1 안내에 두 키 묶음을 함께 보여 주며,
+     *                상단 바에 AI 난이도를 보여 준다
      */
-    public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings, boolean vsAi) {
+    public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings, Difficulty aiLevel) {
         this.battle = Objects.requireNonNull(battle, "battle");
         Objects.requireNonNull(palette, "palette");
         Objects.requireNonNull(bindings, "bindings");
+        boolean vsAi = aiLevel != null;
 
         this.p1Name = vsAi ? "PLAYER" : "PLAYER 1";
         this.p2Name = vsAi ? "AI" : "PLAYER 2";
@@ -94,7 +98,8 @@ public class BattleView extends StackPane {
 
         // ----- 상단 바 -----
         String modeText = (vsAi ? "AI 대전 · " : "로컬 대전 · ") + battle.getMode().displayName()
-                + " (" + battle.getPlayer1().getDifficulty().displayName() + ")";
+                + " (" + battle.getPlayer1().getDifficulty().displayName() + ")"
+                + (vsAi ? " · AI: " + aiLevel.displayName() : "");
         Label modeLabel = new Label(modeText);
         modeLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 16));
         modeLabel.setTextFill(Color.rgb(210, 215, 230));

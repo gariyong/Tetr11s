@@ -31,9 +31,19 @@ public record AiProfile(long actionIntervalMs, double mistakeRate, boolean useHo
     public static AiProfile forDifficulty(Difficulty difficulty) {
         Objects.requireNonNull(difficulty, "difficulty");
         return switch (difficulty) {
-            case EASY -> new AiProfile(250L, 0.10, false, false);
-            case NORMAL -> new AiProfile(150L, 0.05, true, false);
-            case HARD -> new AiProfile(80L, 0.0, true, true);
+            case EASY -> new AiProfile(250L, 0.2, false, false);
+            case NORMAL -> new AiProfile(170L, 0.1, true, false);
+            case HARD -> new AiProfile(130L, 0.04, true, true);
+        };
+    }
+
+    /** AI 난이도 메뉴에 보여 줄 설명. forDifficulty의 값을 바꾸면 이 설명도 같이 맞춘다 */
+    public static String descriptionFor(Difficulty difficulty) {
+        Objects.requireNonNull(difficulty, "difficulty");
+        return switch (difficulty) {
+            case EASY -> "손이 느리고 가끔 실수합니다. 홀드를 쓰지 않습니다.";
+            case NORMAL -> "보통 빠르기로 두고, 홀드를 씁니다.";
+            case HARD -> "빠르고 실수하지 않으며, 다음 블럭까지 보고 둡니다.";
         };
     }
 }
