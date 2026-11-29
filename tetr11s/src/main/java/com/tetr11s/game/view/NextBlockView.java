@@ -2,6 +2,7 @@ package com.tetr11s.game.view;
 
 import java.util.List;
 
+import com.tetr11s.game.ItemGameManager;
 import com.tetr11s.game.tetromino.Cell;
 import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.game.item.Item;
@@ -80,11 +81,16 @@ public class NextBlockView extends Canvas {
         }
         if (item != null && !cells.isEmpty()) {
             if (itemIndices != null && !itemIndices.isEmpty()) {
-                for (int idx : itemIndices) {
+                for (int i = 0; i < itemIndices.size(); i++) {
+                    int idx = itemIndices.get(i);
                     if (idx >= 0 && idx < cells.size()) {
-                        drawItem(cells.get(idx), item);
+                        drawItem(cells.get(idx), ItemGameManager.itemAtSlot(item, i));
                     }
                 }
+            } else if (item == Item.H2O && cells.size() >= 3) {
+                drawItem(cells.get(0), Item.O);
+                drawItem(cells.get(1), Item.H);
+                drawItem(cells.get(2), Item.H);
             } else {
                 drawItem(cells.get(0), item);
             }
@@ -117,6 +123,7 @@ public class NextBlockView extends Canvas {
             case H -> Color.WHITE;
             case O -> Color.LIGHTBLUE;
             case M -> Color.RED;
+            case H2O -> Color.DEEPSKYBLUE;
         };
         if (item == Item.M) {
             graphics.setFill(new javafx.scene.paint.RadialGradient(0, 0, x + size / 2, y + size / 2,

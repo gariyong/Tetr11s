@@ -104,13 +104,13 @@ public class ScoreManager {
     }
 
     /**
-     * 레벨별 자동 낙하 간격(ms). 테트리스 가이드라인 공식:
-     * (0.8 - (레벨 - 1) × 0.007) ^ (레벨 - 1) 초
-     * 레벨 1 = 1000ms, 2 = 793ms, 3 = 618ms, 5 = 355ms, 10 = 64ms, 15 = 7ms
+     * 레벨별 자동 낙하 간격(ms). 테트리스 가이드라인 기반 약간 가파른 공식:
+     * (0.78 - (레벨 - 1) × 0.008) ^ (레벨 - 1) 초
+     * 레벨 1 = 1000ms, 2 = 772ms, 3 = 584ms, 5 = 313ms, 10 = 45ms, 15 = 4ms
      */
     public static long dropIntervalMillis(int level) {
         int lv = Math.max(1, Math.min(MAX_LEVEL, level));
-        double seconds = Math.pow(0.8 - (lv - 1) * 0.007, lv - 1);
+        double seconds = Math.pow(0.78 - (lv - 1) * 0.008, lv - 1);
         
         return Math.max(1, Math.round(seconds * 1000));
     }
@@ -120,7 +120,7 @@ public class ScoreManager {
      *
      * 간격을 속도(1초에 떨어지는 칸 수)로 바꾼 뒤, 레벨 1보다 늘어난 속도에만 난이도 배율을 곱한다
      * 그래서 레벨 1은 모든 난이도가 1000ms이고, Normal은 위의 기본 공식과 같다
-     * 레벨 5 = Easy 408ms / Normal 355ms / Hard 314ms, 레벨 10 = 79 / 64 / 54ms
+     * 레벨 5 = Easy 363ms / Normal 313ms / Hard 275ms, 레벨 10 = 56 / 45 / 38ms
      */
     public static long dropIntervalMillis(int level, Difficulty difficulty) {
         double startSpeed = 1000.0 / dropIntervalMillis(1);

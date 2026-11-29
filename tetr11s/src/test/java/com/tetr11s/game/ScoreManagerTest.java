@@ -33,12 +33,12 @@ class ScoreManagerTest {
 
     @Test
     void 정해둔_간격() {
-        assertEquals(827, ScoreManager.dropIntervalMillis(2, Difficulty.EASY));
-        assertEquals(761, ScoreManager.dropIntervalMillis(2, Difficulty.HARD));
-        assertEquals(408, ScoreManager.dropIntervalMillis(5, Difficulty.EASY));
-        assertEquals(314, ScoreManager.dropIntervalMillis(5, Difficulty.HARD));
-        assertEquals(79, ScoreManager.dropIntervalMillis(10, Difficulty.EASY));
-        assertEquals(54, ScoreManager.dropIntervalMillis(10, Difficulty.HARD));
+        assertEquals(809, ScoreManager.dropIntervalMillis(2, Difficulty.EASY));
+        assertEquals(738, ScoreManager.dropIntervalMillis(2, Difficulty.HARD));
+        assertEquals(363, ScoreManager.dropIntervalMillis(5, Difficulty.EASY));
+        assertEquals(275, ScoreManager.dropIntervalMillis(5, Difficulty.HARD));
+        assertEquals(56, ScoreManager.dropIntervalMillis(10, Difficulty.EASY));
+        assertEquals(38, ScoreManager.dropIntervalMillis(10, Difficulty.HARD));
     }
 
     @Test
@@ -59,7 +59,7 @@ class ScoreManagerTest {
         hard.addLineClear(4);   // 12줄 → 레벨 2
 
         assertEquals(2, hard.level());
-        assertEquals(761, hard.dropIntervalMillis());
+        assertEquals(738, hard.dropIntervalMillis());
     }
 
     @Test

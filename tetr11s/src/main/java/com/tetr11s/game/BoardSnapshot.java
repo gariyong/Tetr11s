@@ -86,14 +86,10 @@ public record BoardSnapshot(
             }
 
             // 3. 현재 블럭 (고스트와 겹치면 현재 블럭이 보인다)
-            Item item = null;
-            List<Cell> itemCells = List.of();
-            if (game instanceof ItemGameManager itemGame) {
-                item = itemGame.getCurrentItem();
-                itemCells = itemGame.getCurrentItemCells();
-            }
+            ItemGameManager itemGame = (game instanceof ItemGameManager ig) ? ig : null;
             for (Cell cell : current.cells()) {
-                put(cells, rows, cols, cell, pack(current.type(), itemCells.contains(cell) ? item : null, false, false));
+                Item cellItem = itemGame != null ? itemGame.getCurrentItemAt(cell) : null;
+                put(cells, rows, cols, cell, pack(current.type(), cellItem, false, false));
             }
         }
 
