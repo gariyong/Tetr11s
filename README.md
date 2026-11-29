@@ -2,14 +2,6 @@
 
 Java 21과 JavaFX 21로 만든 테트리스 게임이다. 일반 1인 모드, 아이템전, 로컬 2인 대전, P2P 네트워크 대전을 지원한다.
 
-## 실행과 배포
-
-- 개발 중 실행: `tetr11s` 폴더에서 `mvn javafx:run`
-- 배포용 실행파일 만들기: `tetr11s` 폴더에서 `mvn clean package -Pdist`
-  - 결과: `tetr11s/target/dist/Tetr11s/` 폴더. 안의 `Tetr11s.exe`(돌고래 아이콘)를 더블클릭하면 실행된다.
-  - 자바 런타임이 폴더 안에 들어 있어서, 자바가 설치되지 않은 PC에서도 실행된다. 배포할 때는 `Tetr11s` 폴더를 통째로 압축한다.
-  - 아이콘 원본: `tetr11s/packaging/tetr11s.ico`(실행파일), `src/main/resources/com/tetr11s/assets/icon/`(창 아이콘)
-
 ## 게임 시작화면
 
 프로그램을 실행하면 시작화면(480x640 기준, 설정 배율 적용)이 열린다. 위아래 방향키로 메뉴를 이동하고 Enter로 실행한다.
