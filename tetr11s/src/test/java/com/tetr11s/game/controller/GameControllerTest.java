@@ -242,9 +242,15 @@ class GameControllerTest extends FxTestBase {
         // 버그판 규칙: 블럭 4개마다 아이템이 붙는다
         ItemGameManager game = new ItemGameManager(Difficulty.NORMAL, true, () -> Tetromino.O);
         startGame(game, true);
-        for (int i = 0; i < 12 && !game.isGameOver(); i++) {
+        // 6번이면 아이템 블럭까지 떨어지고, 가운데에 12줄만 쌓여서 게임오버가 되지 않는다
+        // (게임오버가 되면 루프가 멈춰서 줄 삭제가 끝나지 않으므로 그 전에 멈춘다)
+        for (int i = 0; i < 6; i++) {
             tap(KeyCode.SPACE);
         }
-        waitUntil(() -> !game.hasActiveVisualEffects() && !game.isClearing(), 5000, "아이템 효과가 끝남");
+        assertFalse(game.isGameOver());
+        // 물 블럭은 보드에 남아 있는 동안 계속 출렁여서(hasActiveVisualEffects가 계속 true) 그걸로는 기다리지 않는다.
+        // 기다릴 것은 아이템 효과(폭발·비산·물 차오름)와 그 뒤의 줄 삭제가 루프에서 끝나는 것
+        waitUntil(() -> !game.isItemEffectAnimating(System.currentTimeMillis()) && !game.isClearing(),
+                5000, "아이템 효과와 줄 삭제가 끝남");
     }
 }
