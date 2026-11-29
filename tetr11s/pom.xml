@@ -100,4 +100,80 @@
             </plugin>
         </plugins>
     </build>
+
+    <!--
+        배포: 아이콘이 들어간 실행파일(Tetr11s.exe)을 만든다. 자바가 없는 PC에서도 실행되도록 런타임을 함께 넣는다.
+        명령: mvn clean package -Pdist
+        결과: target/dist/Tetr11s/Tetr11s.exe (폴더 통째로 압축해서 배포)
+    -->
+    <profiles>
+        <profile>
+            <id>dist</id>
+            <build>
+                <plugins>
+                    <!-- 1. 실행에 필요한 라이브러리(JavaFX)를 target/dist-input에 모은다 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <version>3.8.1</version>
+                        <executions>
+                            <execution>
+                                <id>copy-runtime-libs</id>
+                                <phase>prepare-package</phase>
+                                <goals><goal>copy-dependencies</goal></goals>
+                                <configuration>
+                                    <includeScope>runtime</includeScope>
+                                    <outputDirectory>${project.build.directory}/dist-input</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- 2. 게임 jar도 같은 폴더에 만든다 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <version>3.4.2</version>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/dist-input</outputDirectory>
+                            <archive>
+                                <manifest>
+                                    <mainClass>${main.class}</mainClass>
+                                </manifest>
+                            </archive>
+                        </configuration>
+                    </plugin>
+
+                    <!-- 3. jpackage로 아이콘이 들어간 실행파일 폴더를 만든다 (설치 프로그램 없이 바로 실행되는 app-image) -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>3.5.0</version>
+                        <executions>
+                            <execution>
+                                <id>jpackage</id>
+                                <phase>package</phase>
+                                <goals><goal>exec</goal></goals>
+                                <configuration>
+                                    <executable>${java.home}/bin/jpackage</executable>
+                                    <arguments>
+                                        <argument>--type</argument><argument>app-image</argument>
+                                        <argument>--name</argument><argument>Tetr11s</argument>
+                                        <argument>--app-version</argument><argument>1.0.0</argument>
+                                        <argument>--vendor</argument><argument>Tetr11s Team</argument>
+                                        <argument>--input</argument><argument>${project.build.directory}/dist-input</argument>
+                                        <argument>--main-jar</argument><argument>${project.build.finalName}.jar</argument>
+                                        <argument>--main-class</argument><argument>${main.class}</argument>
+                                        <argument>--icon</argument><argument>${project.basedir}/packaging/tetr11s.ico</argument>
+                                        <argument>--java-options</argument><argument>-Dfile.encoding=UTF-8</argument>
+                                        <argument>--dest</argument><argument>${project.build.directory}/dist</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
