@@ -1,10 +1,13 @@
 package com.tetr11s.game.view;
 
+import java.util.List;
 import java.util.Objects;
 
 import com.tetr11s.game.Board;
+import com.tetr11s.game.BoardSnapshot;
 import com.tetr11s.game.GameManager;
 import com.tetr11s.game.ItemGameManager;
+import com.tetr11s.game.battle.GarbageLine;
 import com.tetr11s.settings.DefaultPalette;
 
 import javafx.geometry.Pos;
@@ -29,8 +32,10 @@ public class BattlePlayerView extends HBox {
     private static final Font VALUE_FONT = Font.font("Monospaced", FontWeight.BOLD, 16);
     private static final Font HELP_FONT = Font.font("Malgun Gothic", 11);
     private static final Color GAME_OVER_COLOR = Color.rgb(240, 80, 80);
+    private static final Color WAITING_COLOR = Color.rgb(165, 165, 180);
+    private static final long FLASH_INTERVAL_MS = 80; //상대 화면 반짝임 간격
 
-    private final GameManager game;
+    private final GameManager game; //P2P 상대화면이면 null
     private final BoardView boardView;
     private final NextBlockView nextView;
     private final HoldView holdView;
@@ -39,16 +44,18 @@ public class BattlePlayerView extends HBox {
     private final Label levelValue = valueLabel("1");
     private final Label linesValue = valueLabel("0");
     private final Label statusLabel = valueLabel("");
+    private final VBox side;
 
     private boolean lineClearFlash;
 
     public BattlePlayerView(String title, Color accentColor, GameManager game,
                             DefaultPalette palette, String helpText, boolean boardOnLeft) {
-        this.game = Objects.requireNonNull(game, "game");
+        this.game = game; //상대 화면이면 null
         Objects.requireNonNull(palette, "palette");
 
-        Board board = game.getBoard();
-        this.boardView = new BoardView(palette, board.width(), board.height() - Board.BUFFER_ROWS);
+        int cols = game == null ? Board.WIDTH : game.getBoard().width();
+        int rows = game == null ? Board.VISIBLE_HEIGHT : game.getBoard().height() - Board.BUFFER_ROWS;
+        this.boardView = new BoardView(palette, cols, rows);
         this.nextView = new NextBlockView(palette);
         this.garbageView = new GarbagePreviewView();
         this.holdView = new HoldView(palette, SECTION_FONT, Color.rgb(190, 195, 215));
@@ -67,7 +74,7 @@ public class BattlePlayerView extends HBox {
         helpLabel.setFont(HELP_FONT);
         helpLabel.setTextFill(Color.rgb(165, 165, 180));
 
-        VBox side = new VBox(6,
+        this.side = new VBox(6,
                 header,
                 sectionLabel("NEXT"), nextView,
                 sectionLabel("INCOMING"), garbageView,
@@ -91,6 +98,13 @@ public class BattlePlayerView extends HBox {
         } else {
             getChildren().addAll(side, boardView, holdView);
         }
+    }
+
+    /** P2P 상대 화면: 받은 스냅샷만 그린다. 스냅샷에 홀드가 없어서 [사이드바 | 보드] */
+    public BattlePlayerView(String title, Color accentColor, DefaultPalette palette) {
+        this(title, accentColor, null, palette, "", false);
+        getChildren().remove(holdView);
+        refresh(null);
     }
 
     /** 줄 삭제 연출에서 흰색 반짝임 차례인지 설정한다. 다음 refresh()부터 반영된다. */
@@ -119,6 +133,38 @@ public class BattlePlayerView extends HBox {
         levelValue.setText(String.valueOf(game.getLevel()));
         linesValue.setText(String.valueOf(game.getLines()));
         statusLabel.setText(game.isGameOver() ? "GAME OVER" : "");
+    }
+
+    /** 받은 스냅샷으로 다시 그린다 (null: 이번 판 화면을 아직 못 받음) */
+    public void refresh(BoardSnapshot snapshot) {
+        List<GarbageLine> incoming = snapshot == null ? List.of() : snapshot.incomingGarbage();
+        BoardSnapshot shown = snapshot != null && fits(snapshot, incoming) ? snapshot : null;
+        boolean flashOn = (System.currentTimeMillis() / FLASH_INTERVAL_MS) % 2 == 0;
+        boardView.render(shown, flashOn);
+        if (shown == null) {
+            nextView.render(null);
+            garbageView.render(List.of());
+            scoreValue.setText("-");
+            levelValue.setText("-");
+            linesValue.setText("-");
+            statusLabel.setText("기다리는 중");
+            statusLabel.setTextFill(WAITING_COLOR);
+            return;
+        }
+
+        nextView.render(snapshot.next(), snapshot.nextItem());
+        garbageView.render(incoming);
+        scoreValue.setText(String.format("%,d", snapshot.score()));
+        levelValue.setText(String.valueOf(snapshot.level()));
+        linesValue.setText(String.valueOf(snapshot.lines()));
+        statusLabel.setText(snapshot.gameOver() ? "GAME OVER" : "");
+        statusLabel.setTextFill(GAME_OVER_COLOR);
+    }
+
+    // 내 보드와 크기가 같은 스냅샷만 그린다 (잘못된 값을 받아도 화면이 깨지지 않게)
+    private static boolean fits(BoardSnapshot snapshot, List<GarbageLine> incoming) {
+        return snapshot.rows() == Board.VISIBLE_HEIGHT && snapshot.cols() == Board.WIDTH
+                && incoming.stream().allMatch(line -> line.width() == Board.WIDTH);
     }
 
     private static Label sectionLabel(String text) {

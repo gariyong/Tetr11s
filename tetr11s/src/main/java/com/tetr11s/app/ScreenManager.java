@@ -23,16 +23,17 @@ import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.controller.BattleController;
 import com.tetr11s.game.controller.BattleKeyBindings;
 import com.tetr11s.game.controller.GameController;
+import com.tetr11s.game.controller.P2PBattleController;
 import com.tetr11s.game.view.BattleView;
 import com.tetr11s.game.view.GameView;
-import com.tetr11s.net.Message;
+import com.tetr11s.game.view.P2PBattleView;
 import com.tetr11s.net.connect.LocalAddresses;
 import com.tetr11s.net.connect.RecentHosts;
 import com.tetr11s.net.flow.HostWaitView;
 import com.tetr11s.net.flow.JoinView;
 import com.tetr11s.net.flow.LobbyView;
+import com.tetr11s.net.flow.P2PBattle;
 import com.tetr11s.net.flow.P2PFlow;
-import com.tetr11s.net.session.Session;
 import com.tetr11s.score.ScoreBoard;
 import com.tetr11s.score.ScoreEntry;
 import com.tetr11s.score.ScoreStore;
@@ -378,6 +379,21 @@ public class ScreenManager {
         return controller;
     }
 
+    public void showP2PBattle(P2PBattle battle) {
+        stopCurrentGame();
+
+        KeyBindings bindings = new KeyBindings();
+        P2PBattleView view = new P2PBattleView(battle, new DefaultPalette(), bindings);
+        P2PBattleController controller = new P2PBattleController(battle, view, bindings);
+        focusListener = (obs, wasFocused, isFocused) -> { if (!isFocused) controller.releaseAllKeys(); };
+        stage.focusedProperty().addListener(focusListener);
+        currentScreen = controller;
+        stage.setTitle("Tetr11s - P2P 대전 (" + battle.mode().displayName() + ")");
+        Scene battleScene = mountScene(controller.view(), P2PBattleView.BASE_WIDTH, P2PBattleView.BASE_HEIGHT);
+        controller.attachToScene(battleScene);
+        controller.start();
+    }
+
     // P2P 화면 하나를 읽어서 붙이고, 그 화면의 컨트롤러를 돌려준다
     private <T> T mountP2PScreen(String fxml, String title) throws IOException {
         stopCurrentGame();
@@ -672,8 +688,8 @@ public class ScreenManager {
         }
 
         @Override
-        public boolean showBattle(Session session, Message.Start start) {
-            return false;   // 대전 화면은 7단계에서 붙인다
+        public void showBattle(P2PBattle battle) {
+            showP2PBattle(battle);
         }
     }
 

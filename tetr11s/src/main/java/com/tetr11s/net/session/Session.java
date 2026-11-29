@@ -55,6 +55,7 @@ public abstract class Session {
     private ScheduledExecutorService timer;
     private int round;                  // 판 번호: 지난 판에 예약해 둔 일이 늦게 실행되지 않게
     private Message.Start current;      // 이번 판 설정 (로비에서는 null)
+    private BoardSnapshot oldPeerSnapshot;
     private long gameStartNanos;
     private long lastPingNanos;
     private LagMonitor.State lastLagState = LagMonitor.State.NORMAL;
@@ -131,9 +132,12 @@ public abstract class Session {
         return state;
     }
 
-    /** 상대의 최신 화면 (아직 받지 못했으면 null) */
+    /** 이번 판 카운트다운 이후로 받은 게 없으면 null
+     * 지난 판 화면은 돌려주지 않음
+     **/
     public final BoardSnapshot peerSnapshot() {
-        return connection.peerSnapshot();
+        BoardSnapshot latest = connection.peerSnapshot();
+        return latest == oldPeerSnapshot ? null : latest;
     }
 
     /** 시간제한 모드의 남은 시간(ms). 시간제한 게임 중이 아니면 -1 */
@@ -169,6 +173,7 @@ public abstract class Session {
     protected final void beginCountdown(Message.Start start) {
         state = State.COUNTDOWN;
         current = start;
+        oldPeerSnapshot = connection.peerSnapshot();
         round++;
         listener.onCountdown(start);
         later(start.countdownMs(), () -> {

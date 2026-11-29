@@ -1,15 +1,13 @@
 package com.tetr11s.net.flow;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.fail;
-
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -19,17 +17,21 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.fail;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.tetr11s.game.Board;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.battle.BattleMode;
+import com.tetr11s.game.controller.GameAction;
+import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.net.Connection;
-import com.tetr11s.net.Message;
 import com.tetr11s.net.connect.PeerAddress;
 import com.tetr11s.net.connect.RecentHosts;
-import com.tetr11s.net.session.Session;
 import com.tetr11s.net.session.SessionListener;
 import com.tetr11s.net.session.SessionSettings;
 
@@ -77,8 +79,7 @@ class P2PFlowTest {
         onFx(host.flow::openHost);
 
         host.await("host");
-        host.await("addresses:[10.0.0.5]");
-        host.awaitStarting("status:포트 ");
+        host.awaitAllStarting("addresses:[10.0.0.5]", "status:포트 ");
     }
 
     @Test
@@ -149,7 +150,6 @@ class P2PFlowTest {
         guest.await("countdown");
         host.await("battle:ITEM");
         guest.await("battle:ITEM");
-        host.awaitStarting("message:대전이 시작됐습니다");
     }
 
     @Test
@@ -172,11 +172,43 @@ class P2PFlowTest {
             guest.lobbyListener.onToggleReady();
         });
 
-        // 대전 화면이 아직 없어서 양쪽 다 0점으로 낸다
-        host.await("result:" + SessionListener.Outcome.DRAW.message());
-        guest.await("result:" + SessionListener.Outcome.DRAW.message());
+        awaitResult(host, SessionListener.Outcome.DRAW);
+        awaitResult(guest, SessionListener.Outcome.DRAW);
+        host.await("battle:TIME_LIMIT");   // 대전 전 로비 기록은 건너뛴다
+        onFx(() -> host.battle.enter());
         host.await("lobby:TIME_LIMIT,false,false");
-        guest.await("lobby:TIME_LIMIT,false,false");
+        host.await("result:" + SessionListener.Outcome.DRAW.message());
+    }
+
+    @Test
+    void 대전_중에_두_줄을_지우면_상대_대기열에_공격_줄이_쌓인다() throws Exception {
+        startBattle();
+        onFx(() -> {
+            Board board = host.battle.game().getBoard();
+            for (int col = 0; col < Board.WIDTH; col++) {
+                board.fillCell(Board.HEIGHT - 1, col, Tetromino.T, null);
+                board.fillCell(Board.HEIGHT - 2, col, Tetromino.T, null);
+            }
+            host.battle.press(GameAction.HARD_DROP, 1);
+        });
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        while (fxGet(() -> guest.battle.game().getIncomingGarbage().size() != 2 || guest.battle.rttMillis() < 0)) {
+            if (System.nanoTime() > deadline) fail("공격 줄이나 연결 상태가 상대 대전에 오지 않음");
+            Thread.sleep(5);
+        }
+    }
+
+    @Test
+    void 대전_중에_기권하면_지고_결과에서_Esc를_누르면_나간다() throws Exception {
+        startBattle();
+        onFx(() -> guest.battle.escape());
+        awaitResult(guest, SessionListener.Outcome.LOSE);
+        awaitResult(host, SessionListener.Outcome.WIN);
+        onFx(() -> guest.battle.escape());
+        guest.await("menu:");
+        host.await("menu:" + SessionListener.End.PEER_LEFT.message());
+        onFx(() -> host.battle.enter());   // 끝난 세션의 대전 화면은 로비로 가지 않는다
+        host.assertNo("lobbyScreen", 200);
     }
 
     // ---------- 끝내기 ----------
@@ -235,6 +267,24 @@ class P2PFlowTest {
         guest.await("lobby:NORMAL,false,false");
     }
 
+    private void startBattle() throws Exception {
+        connectAndWaitLobby();
+        onFx(() -> host.lobbyListener.onToggleReady());
+        guest.await("lobby:NORMAL,false,true");
+        onFx(() -> guest.lobbyListener.onToggleReady());
+        host.await("battle:NORMAL");
+        guest.await("battle:NORMAL");
+    }
+
+    private void awaitResult(Side side, SessionListener.Outcome expected) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
+        while (fxGet(() -> side.battle == null ? null : side.battle.outcome()) == null) {
+            if (System.nanoTime() > deadline) fail("대전 결과가 오지 않음");
+            Thread.sleep(5);
+        }
+        assertEquals(expected, fxGet(() -> side.battle.outcome()));
+    }
+
     private int awaitHostPort() throws Exception {
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS);
         while (System.nanoTime() < deadline) {
@@ -264,6 +314,7 @@ class P2PFlowTest {
         Runnable hostCancel;
         JoinView.Listener joinListener;
         LobbyView.Listener lobbyListener;
+        P2PBattle battle;
 
         Side(String name) {
             recent = new RecentHosts(tempDir.resolve(name).resolve("p2p.properties"));
@@ -278,6 +329,13 @@ class P2PFlowTest {
 
         void awaitStarting(String prefix) throws InterruptedException {
             awaitMatching(event -> event.startsWith(prefix), prefix + "...");
+        }
+
+        void awaitAllStarting(String... prefixes) throws InterruptedException {
+            Set<String> left = new HashSet<>(List.of(prefixes));
+            while (!left.isEmpty()) {
+                awaitMatching(event -> left.removeIf(event::startsWith), left + "...");
+            }
         }
 
         private void awaitMatching(Predicate<String> match, String description) throws InterruptedException {
@@ -406,9 +464,10 @@ class P2PFlowTest {
         }
 
         @Override
-        public boolean showBattle(Session session, Message.Start start) {
-            events.add("battle:" + start.mode());
-            return false;   // 대전 화면은 아직 없음 (7단계)
+        public void showBattle(P2PBattle newBattle) {
+            battle = newBattle;
+            newBattle.start(0);
+            events.add("battle:" + newBattle.mode());
         }
     }
 
