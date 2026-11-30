@@ -1,0 +1,159 @@
+/**
+* P2P 연결 전 화면 전용: 서버 대기 (p2p_host.fxml), 클라이언트 주소 입력 (p2p_join.fxml)
+* 색과 패널 모양은 crt_panel.css (메뉴 화면·스코어보드·로비와 같이 씀)
+*
+* 세로 위치는 위에서부터 차례로 쌓인다
+* 서버: 제목 → 안내 → 내 IP 주소 → 다른 주소 → 상태 → (남는 공간) → 구분선 → 도움말 → 키 안내
+* 접속: 제목 → 안내 → 주소 입력칸 → 상태 → 최근 접속한 주소 → (남는 공간) → 구분선 → 도움말 → 키 안내
+*/
+.connect-panel {
+    -fx-padding: 20 0 0 0;   /* 위쪽: 회색 안쪽 테두리와 제목 사이 */
+}
+
+/** 제목 아래 안내 문구. 길면 두 줄로 넘어간다 */
+.connect-subtitle {
+    -fx-font-size: 16px;
+    -fx-text-fill: crt-text-green;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-padding: 4 0 0 0;
+}
+
+/** 작은 제목 (내 IP 주소, 최근 접속한 주소) */
+.connect-caption {
+    -fx-font-size: 15px;
+    -fx-text-fill: crt-text-green;
+}
+
+/** 연결 상태 (상대를 기다리는 중, 접속하는 중...). 에러면 주황 + 굵게, 앞에 ! 는 컨트롤러가 붙인다 */
+.p2p-status {
+    -fx-font-size: 15px;
+    -fx-text-fill: crt-text-bright;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+}
+
+.p2p-status:error {
+    -fx-text-fill: #ff690f;
+    -fx-font-weight: bold;
+}
+
+/** 아래쪽 도움말 (방화벽, 127.0.0.1, 포트) */
+.connect-help {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: crt-text-desc;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+}
+
+.connect-help-first {
+    -fx-padding: 12 0 0 0;   /* 구분선과 첫 도움말 사이 */
+}
+
+.connect-panel .crt-key-hint {
+    -fx-padding: 14 0 20.5 0;   /* 위: 도움말과 사이, 아래: 회색 안쪽 테두리와 사이 */
+}
+
+/* ---------- 서버 대기 ---------- */
+
+.host-caption {
+    -fx-padding: 100 0 10 0;   /* 위: 안내 문구와 사이, 아래: 주소 상자와 사이 */
+}
+
+/** 내 IP 주소. 메뉴 선택 상자와 같은 둥근 테두리 상자 */
+.p2p-address {
+    -fx-font-size: 30px;
+    -fx-text-fill: crt-text-bright;
+    -fx-padding: 6 24 6 24;
+    -fx-border-color: crt-text-green;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+}
+
+/** 안 되면 다른 주소: ... */
+.host-other {
+    -fx-font-size: 14px;
+    -fx-text-fill: crt-text-desc;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-min-height: 40;
+    -fx-padding: 12 0 0 0;
+}
+
+.host-status {
+    -fx-padding: 22 0 0 0;
+}
+
+/* ---------- 클라이언트 주소 입력 ---------- */
+
+/** 주소 입력칸. 포커스가 있어도 모양이 같도록 :focused도 같이 지정한다 */
+.p2p-field,
+.p2p-field:focused {
+    -fx-font-family: "Serif";
+    -fx-font-size: 21px;
+    -fx-pref-width: 300;
+    -fx-max-width: 300;
+    -fx-pref-height: 46;
+    -fx-alignment: center;
+    -fx-text-fill: crt-text-bright;
+    -fx-prompt-text-fill: rgba(196, 255, 174, 0.35);
+    -fx-highlight-fill: crt-line;
+    -fx-highlight-text-fill: crt-text-bright;
+    -fx-background-color: rgba(4, 5, 0, 0.55);
+    -fx-background-radius: 11;
+    -fx-border-color: crt-text-green;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+}
+
+/** 접속 중에는 입력칸이 꺼진다 */
+.p2p-field:disabled {
+    -fx-opacity: 0.55;
+}
+
+.join-field-row {
+    -fx-padding: 56 0 0 0;   /* 안내 문구와 입력칸 사이 */
+}
+
+.join-status {
+    -fx-min-height: 44;
+    -fx-padding: 12 0 0 0;
+}
+
+.join-caption {
+    -fx-padding: 14 0 8 0;
+}
+
+/** 최근 접속한 주소 목록 (최대 5개). ↑↓나 클릭으로 고르면 둥근 테두리 상자 */
+.join-recent {
+    -fx-spacing: 2;
+}
+
+.join-recent .p2p-recent {
+    -fx-font-size: 18px;
+    -fx-text-fill: crt-text-bright;
+    -fx-alignment: center;
+    -fx-min-width: 220;
+    -fx-min-height: 34;
+    -fx-pref-height: 34;
+    -fx-max-height: 34;
+    -fx-padding: 0 18 0 18;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-cursor: hand;
+}
+
+.join-recent .p2p-recent:selected {
+    -fx-border-color: crt-text-green;
+}
+
+/** 최근 주소가 없을 때의 '아직 없습니다' */
+.join-recent .p2p-hint {
+    -fx-font-size: 15px;
+    -fx-text-fill: rgba(137, 241, 105, 0.5);
+}

@@ -1,36 +1,55 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
 <!--
 여러 하위 메뉴(대전 방식 선택, P2P 첫 화면 등)가 같이 쓰는 메뉴 화면
 제목, 안내 문구, 메뉴 항목은 MenuScreenController가 화면을 열 때 채운다
+
+모양: crt_panel.css (철판 배경 > 직각 CRT 패널 > 귀퉁이 초록 꺾쇠)
+위치·크기: menu_screen.css
+
+키 입력은 최상위 노드로 들어오므로(ScreenManager, 테스트 모두) BorderPane(root)을 최상위로 두고
+패널과 꺾쇠는 그 안의 StackPane에 겹쳐 쌓는다
 -->
 <BorderPane fx:id="root" fx:controller="com.tetr11s.app.controller.MenuScreenController"
         xmlns="http://javafx.com/javafx/21"
         xmlns:fx="http://javafx.com/fxml/1"
         prefWidth="480" prefHeight="640"
-        stylesheets="@../css/start_menu.css" styleClass="start-menu"
+        stylesheets="@../css/crt_panel.css,@../css/menu_screen.css" styleClass="crt-screen"
         focusTraversable="true"
         onKeyPressed="#onKeyPressed"
         onKeyReleased="#onKeyReleased">
-        <top>
-                <VBox alignment="CENTER" spacing="8" styleClass="terminal-top">
-                        <Label fx:id="titleLabel" styleClass="title"/>
-                        <Label fx:id="subtitleLabel" styleClass="key-hint"/>
-                </VBox>
-        </top>
         <center>
-                <VBox fx:id="menuBox" alignment="CENTER" spacing="12" styleClass="terminal-body"/>
+                <StackPane>
+                        <VBox styleClass="crt-panel,menu-panel" alignment="TOP_CENTER">
+                                <Label fx:id="titleLabel" styleClass="crt-title"/>
+                                <Label fx:id="subtitleLabel" styleClass="crt-subtitle" wrapText="true"/>
+
+                                <!-- 항목은 컨트롤러가 채운다 (선택된 항목에 테두리 상자) -->
+                                <VBox fx:id="menuBox" styleClass="crt-menu" alignment="TOP_CENTER"/>
+
+                                <!-- 남는 공간: 아래 묶음을 패널 바닥 쪽으로 민다 -->
+                                <Region VBox.vgrow="ALWAYS"/>
+
+                                <Region styleClass="crt-separator"/>
+                                <!-- 선택한 항목의 설명 -->
+                                <Label fx:id="descriptionLabel" styleClass="crt-description" wrapText="true"/>
+                                <!-- 안내나 에러 메시지 (예: 준비 중입니다, 상대와 연결이 끊겼습니다) -->
+                                <Label fx:id="messageLabel" styleClass="crt-message" wrapText="true"/>
+                                <Label text="위아래키 이동   Enter 선택   Esc 돌아가기" styleClass="crt-key-hint"/>
+                        </VBox>
+
+                        <!-- 패널 네 귀퉁이의 초록 꺾쇠 (패널 위에 겹쳐 그림, 마우스는 통과) -->
+                        <StackPane styleClass="crt-corners" mouseTransparent="true">
+                                <Region styleClass="crt-corner,top-left" StackPane.alignment="TOP_LEFT"/>
+                                <Region styleClass="crt-corner,top-right" StackPane.alignment="TOP_RIGHT"/>
+                                <Region styleClass="crt-corner,bottom-left" StackPane.alignment="BOTTOM_LEFT"/>
+                                <Region styleClass="crt-corner,bottom-right" StackPane.alignment="BOTTOM_RIGHT"/>
+                        </StackPane>
+                </StackPane>
         </center>
-        <bottom>
-                <VBox alignment="CENTER" spacing="10" styleClass="terminal-bottom">
-                        <!-- 선택한 항목의 설명 -->
-                        <Label fx:id="descriptionLabel" styleClass="message" wrapText="true"/>
-                        <!-- 안내나 에러 메시지 (예: 준비 중입니다, 상대와 연결이 끊겼습니다) -->
-                        <Label fx:id="messageLabel" styleClass="message" wrapText="true"/>
-                        <Label text="↑↓ 이동     Enter 선택     Esc 돌아가기" styleClass="key-hint"/>
-                </VBox>
-        </bottom>
 </BorderPane>

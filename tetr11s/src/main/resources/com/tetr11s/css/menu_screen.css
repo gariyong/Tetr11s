@@ -1,0 +1,57 @@
+/**
+* 메뉴 화면 (menu_screen.fxml) 전용: 위치, 크기, 간격
+* 색과 패널 모양은 crt_panel.css
+*
+* 세로 위치는 위에서부터 차례로 쌓인다
+* 제목 → 부제 → 메뉴 항목들 → (남는 공간) → 구분선 → 설명 → 메시지 → 키 안내
+*/
+.menu-panel {
+    -fx-padding: 20 0 0 0;   /* 위쪽: 회색 안쪽 테두리와 제목 사이 */
+}
+
+/** 부제가 길면 (AI 난이도 화면 등) 두 줄로 넘어간다 */
+.menu-panel .crt-subtitle {
+    -fx-padding: 2.5 0 0 0;
+    -fx-max-width: 380;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+}
+
+/** 메뉴 항목 목록. spacing이 항목 사이 간격 */
+.menu-panel .crt-menu {
+    -fx-spacing: 32;
+    -fx-padding: 55 0 0 0;   /* 부제와 첫 항목 사이 */
+}
+
+.menu-panel .menu-item {
+    -fx-font-size: 22px;
+    -fx-min-width: 147;
+    -fx-min-height: 46;
+    -fx-pref-height: 46;
+    -fx-max-height: 46;
+    -fx-padding: 0 18 0 18;
+}
+
+/** 고른 항목의 설명. 길면 두 줄로 넘어간다 */
+.menu-panel .crt-description {
+    -fx-font-size: 15px;
+    -fx-text-fill: crt-text-desc;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-padding: 10 0 0 0;
+}
+
+/** 안내·에러 메시지 (준비 중입니다, 상대와 연결이 끊겼습니다 등). 비어 있으면 자리만 차지한다 */
+.menu-panel .crt-message {
+    -fx-font-size: 13px;
+    -fx-text-fill: crt-text-green;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-min-height: 42;
+}
+
+.menu-panel .crt-key-hint {
+    -fx-padding: 0 0 20.5 0;   /* 아래쪽: 키 안내와 회색 안쪽 테두리 사이 */
+}
