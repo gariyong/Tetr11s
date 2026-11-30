@@ -80,9 +80,12 @@ class AiBattleFlowTest extends FxTestBase {
         menuKey(KeyCode.DOWN);
         menuKey(KeyCode.ENTER);                    // AI 대전
         assertEquals("Tetr11s - AI 대전", title());
+        assertTrue(hasText(content(), "AI BATTLE"));
 
         menuKey(KeyCode.ENTER);                    // 첫 항목: 일반 대전
         assertEquals("Tetr11s - AI 난이도", title());
+        assertTrue(hasText(content(), "AI LEVEL"));
+        assertTrue(hasText(content(), "게임 속도: " + SettingsStore.loadDifficulty().displayName()));
 
         menuKey(KeyCode.DOWN);
         menuKey(KeyCode.DOWN);
@@ -92,6 +95,7 @@ class AiBattleFlowTest extends FxTestBase {
         assertInstanceOf(BattleView.class, battle);
         assertTrue(hasText(battle, "AI가 조작합니다"));
         assertTrue(hasText(battle, "AI: " + Difficulty.HARD.displayName()));
+        assertTrue(hasText(battle, "AUTO // CPU"));
     }
 
     @Test

@@ -174,12 +174,26 @@ public class PcMonkeyProp extends StackPane {
         sceneProperty().addListener((obs, oldScene, newScene) -> {
             if (newScene != null) {
                 start();
+                attachWindowLifecycle(newScene.getWindow());
                 newScene.windowProperty().addListener((wObs, oldWin, newWin) -> {
                     if (newWin == null) {
                         stop();
+                    } else {
+                        attachWindowLifecycle(newWin);
                     }
                 });
             } else {
+                stop();
+            }
+        });
+    }
+
+    private void attachWindowLifecycle(javafx.stage.Window window) {
+        if (window == null) {
+            return;
+        }
+        window.showingProperty().addListener((sObs, wasShowing, isShowing) -> {
+            if (!isShowing) {
                 stop();
             }
         });

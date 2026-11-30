@@ -107,6 +107,7 @@ public class MenuScreenController {
             int index = i;
             Label label = new Label(this.items.get(i).label());
             label.getStyleClass().add("menu-item");
+            label.setOnMouseEntered(event -> select(index));
             label.setOnMouseClicked(event -> {
                 select(index);
                 menu.activate();

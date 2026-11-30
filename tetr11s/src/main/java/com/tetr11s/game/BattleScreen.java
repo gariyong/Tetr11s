@@ -40,6 +40,7 @@ public class BattleScreen implements ActiveScreen {
     @Override
     public void stop() {
         controller.stop();
+        view.stopAnimations();
     }
 
     @Override

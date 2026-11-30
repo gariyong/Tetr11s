@@ -32,7 +32,8 @@ import javafx.scene.text.FontWeight;
  */
 public class BattlePlayerView extends HBox {
 
-    private static final double SIDE_WIDTH = 150;
+    private static final double SIDE_WIDTH = 158;
+    private static final double HOLD_COLUMN_WIDTH = 142;
     private static final Font HEADER_FONT = UiSkin.terminalFont(17, true);
     private static final Font SECTION_FONT = UiSkin.terminalFont(12, true);
     private static final Font VALUE_FONT = Font.font("Monospaced", FontWeight.BOLD, 15);
@@ -79,14 +80,27 @@ public class BattlePlayerView extends HBox {
 
         Region holdSpacer = new Region();
         VBox.setVgrow(holdSpacer, Priority.ALWAYS);
-        this.holdColumn = new VBox(12, holdView, holdSpacer);
+        this.holdColumn = new VBox(8, holdView, holdSpacer);
         if (game != null) {
             holdColumn.getChildren().add(pcMonkeyProp);
+            if (!showMonkey) {
+                Label cpuBadge = new Label("AUTO // CPU");
+                cpuBadge.setFont(UiSkin.terminalFont(11, true));
+                cpuBadge.setTextFill(UiSkin.TERMINAL_ORANGE);
+                cpuBadge.setAlignment(Pos.CENTER);
+                cpuBadge.setMaxWidth(Double.MAX_VALUE);
+                cpuBadge.setPadding(new Insets(3, 6, 3, 6));
+                cpuBadge.setStyle(
+                        "-fx-background-color: rgba(14, 20, 15, 0.92);"
+                        + "-fx-border-color: rgba(255, 105, 15, 0.85);"
+                        + "-fx-border-width: 1;");
+                holdColumn.getChildren().add(cpuBadge);
+            }
         }
         holdColumn.setAlignment(Pos.TOP_CENTER);
-        holdColumn.setPrefWidth(134);
-        holdColumn.setMinWidth(134);
-        holdColumn.setMaxWidth(134);
+        holdColumn.setPrefWidth(HOLD_COLUMN_WIDTH);
+        holdColumn.setMinWidth(HOLD_COLUMN_WIDTH);
+        holdColumn.setMaxWidth(HOLD_COLUMN_WIDTH);
 
         Label header = new Label(title);
         header.setFont(HEADER_FONT);
@@ -109,17 +123,22 @@ public class BattlePlayerView extends HBox {
         StackPane statsBox = UiSkin.wrapCrtPanel(statsInner, 5, new Insets(5, 8, 5, 8), true);
         statsBox.setPrefWidth(SIDE_WIDTH);
 
-        Label helpLabel = new Label(helpText);
-        helpLabel.setFont(HELP_FONT);
-        helpLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
-        helpLabel.setWrapText(true);
-
         this.side = new VBox(5,
                 header,
                 sectionLabel("NEXT"), nextFrame,
                 sectionLabel("INCOMING"), garbageFrame,
-                statsBox,
-                helpLabel);
+                statsBox);
+        if (helpText != null && !helpText.isBlank()) {
+            Label helpLabel = new Label(helpText);
+            helpLabel.setFont(HELP_FONT);
+            helpLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
+            helpLabel.setWrapText(true);
+            helpLabel.setMaxWidth(SIDE_WIDTH - 22);
+            StackPane helpBox = UiSkin.wrapCrtPanel(helpLabel, 4, new Insets(5, 7, 5, 7), false);
+            helpBox.setPrefWidth(SIDE_WIDTH);
+            helpBox.setMaxWidth(SIDE_WIDTH);
+            side.getChildren().add(helpBox);
+        }
         side.setAlignment(Pos.TOP_LEFT);
         side.setPrefWidth(SIDE_WIDTH);
         side.setMinWidth(SIDE_WIDTH);
@@ -152,6 +171,11 @@ public class BattlePlayerView extends HBox {
 
     public void setMonkeyVisible(boolean visible) {
         pcMonkeyProp.setMonkeyVisible(visible);
+    }
+
+    /** 코너 회전 PC/원숭이 장식 애니메이션 타이머를 정지한다. */
+    public void stopAnimations() {
+        pcMonkeyProp.stop();
     }
 
     /** 줄 삭제 연출에서 흰색 반짝임 차례인지 설정한다. 다음 refresh()부터 반영된다. */

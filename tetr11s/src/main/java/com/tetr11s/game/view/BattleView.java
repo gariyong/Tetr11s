@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 import com.tetr11s.game.Difficulty;
+import com.tetr11s.game.ai.AiProfile;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.battle.BattleResult;
@@ -34,8 +35,8 @@ import javafx.scene.text.FontWeight;
  */
 public class BattleView extends StackPane {
 
-    // 플레이어마다 홀드 칸(126) + 간격(14)이 들어가서 1040에서 280 늘었다
-    public static final double BASE_WIDTH = 1320;
+    // 양쪽 플레이어(홀드 142 + 보드 320 + 사이드바 158 + 간격 16 = 636 × 2) + 중앙 3D 박스(62) + 여백
+    public static final double BASE_WIDTH = 1370;
     public static final double BASE_HEIGHT = 690 + BoardView.BUFFER_HEIGHT;
 
     private static final long TIMER_URGENT_MS = 10_000L;
@@ -55,12 +56,14 @@ public class BattleView extends StackPane {
             + "-fx-background-color: #f0f000; -fx-text-fill: #0b110c; -fx-border-color: #03fa05; -fx-border-width: 1;";
 
     private final BattleManager battle;
+    private final boolean vsAi;
     private final String p1Name;   // 보드 제목·승자 이름 (2인 대전: PLAYER 1 / PLAYER 2, AI 대전: PLAYER / AI)
     private final String p2Name;
     private final String p1Short;  // 결과 점수 줄의 짧은 이름 (2인 대전: P1 / P2, AI 대전: PLAYER / AI)
     private final String p2Short;
     private final BattlePlayerView p1View;
     private final BattlePlayerView p2View;
+    private final SpinningFurBoxView centerBox;
     private final Label timerLabel;
     private final VBox resultOverlay;
     private final Label winnerLabel;
@@ -85,14 +88,14 @@ public class BattleView extends StackPane {
         this.battle = Objects.requireNonNull(battle, "battle");
         Objects.requireNonNull(palette, "palette");
         Objects.requireNonNull(bindings, "bindings");
-        boolean vsAi = aiLevel != null;
+        this.vsAi = aiLevel != null;
 
         this.p1Name = vsAi ? "PLAYER" : "PLAYER 1";
         this.p2Name = vsAi ? "AI" : "PLAYER 2";
         this.p1Short = vsAi ? "PLAYER" : "P1";
         this.p2Short = vsAi ? "AI" : "P2";
         String p1Help = vsAi ? bindings.helpTextForBoth() : bindings.helpTextFor(1);
-        String p2Help = vsAi ? "AI가 조작합니다" : bindings.helpTextFor(2);
+        String p2Help = vsAi ? buildAiHelpText(aiLevel) : bindings.helpTextFor(2);
 
         this.p1View = new BattlePlayerView(
                 p1Name, P1_ACCENT, battle.getPlayer1(), palette, p1Help, true);
@@ -135,7 +138,7 @@ public class BattleView extends StackPane {
         upperDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
         VBox.setVgrow(upperDivider, Priority.ALWAYS);
 
-        SpinningFurBoxView centerBox = new SpinningFurBoxView(60);
+        this.centerBox = new SpinningFurBoxView(60);
 
         Region lowerDivider = new Region();
         lowerDivider.setPrefWidth(2);
@@ -190,7 +193,7 @@ public class BattleView extends StackPane {
         actionHintLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
         StackPane card = UiSkin.createTerminalPopupCard(
-                "SYSTEM // BATTLE TERMINAL",
+                vsAi ? "SYSTEM // AI BATTLE TERMINAL" : "SYSTEM // BATTLE TERMINAL",
                 winnerLabel,
                 UiSkin.terminalDivider(),
                 resultDetailLabel,
@@ -215,6 +218,13 @@ public class BattleView extends StackPane {
 
     public BattlePlayerView player2View() {
         return p2View;
+    }
+
+    /** 회전 박스 및 양쪽 PC/원숭이 장식 애니메이션 타이머를 정지한다. */
+    public void stopAnimations() {
+        p1View.stopAnimations();
+        p2View.stopAnimations();
+        centerBox.stop();
     }
 
     /** 결과 오버레이 메뉴(다시 대전 / 시작 메뉴로 / 게임 종료)의 클릭 동작을 연결한다. */
@@ -274,7 +284,7 @@ public class BattleView extends StackPane {
     private void showPaused() {
         winnerLabel.setText("PAUSED");
         winnerLabel.setTextFill(DRAW_COLOR);
-        resultDetailLabel.setText("대전이 일시정지되었습니다");
+        resultDetailLabel.setText(vsAi ? "AI 대전이 일시정지되었습니다" : "대전이 일시정지되었습니다");
         resultMenuBox.setVisible(false);
         resultMenuBox.setManaged(false);
         actionHintLabel.setText("Enter / P : 계속하기     |     Esc : 시작 메뉴로 나가기");
@@ -316,5 +326,14 @@ public class BattleView extends StackPane {
         long minutes = totalSeconds / 60;
         long seconds = totalSeconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    private static String buildAiHelpText(Difficulty aiLevel) {
+        AiProfile profile = AiProfile.forDifficulty(aiLevel);
+        return String.join("\n",
+                "AI가 조작합니다",
+                "AI 등급 : " + aiLevel.displayName(),
+                "홀드 : " + (profile.useHold() ? "사용" : "미사용"),
+                "수 읽기 : " + (profile.lookahead() ? "다음 블럭 포함" : "현재 블럭"));
     }
 }

@@ -43,7 +43,7 @@ public record AiProfile(long actionIntervalMs, double mistakeRate, boolean useHo
         return switch (difficulty) {
             case EASY -> "손이 느리고 가끔 실수합니다. 홀드를 쓰지 않습니다.";
             case NORMAL -> "보통 빠르기로 두고, 홀드를 씁니다.";
-            case HARD -> "빠르고 실수하지 않으며, 다음 블럭까지 보고 둡니다.";
+            case HARD -> "빠르고 실수가 적으며, 다음 블럭까지 보고 둡니다.";
         };
     }
 }
