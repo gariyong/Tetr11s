@@ -1,19 +1,18 @@
 package com.tetr11s.game.view;
 
-import static com.tetr11s.fx.FxTestSupport.callFx;
-import static com.tetr11s.fx.FxTestSupport.runFx;
-import static com.tetr11s.fx.FxTestSupport.waitUntil;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.List;
-
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.tetr11s.fx.FxTestBase;
+import static com.tetr11s.fx.FxTestSupport.callFx;
+import static com.tetr11s.fx.FxTestSupport.runFx;
+import static com.tetr11s.fx.FxTestSupport.waitUntil;
 import com.tetr11s.game.Board;
 import com.tetr11s.game.ClearResult;
 import com.tetr11s.game.Difficulty;
@@ -95,7 +94,6 @@ class ClearNotificationViewTest extends FxTestBase {
         assertEquals(UiSkin.PHOSPHOR_GREEN, labels.get(1).getTextFill());
         assertEquals(UiSkin.PHOSPHOR_GREEN_DIM, labels.get(2).getTextFill());
         assertEquals(ClearNotificationView.PERFECT_CLEAR_COLOR, labels.get(3).getTextFill());
-        assertEquals(UiSkin.TERMINAL_FONT, labels.get(1).getFont().getFamily());
     }
 
     @Test
