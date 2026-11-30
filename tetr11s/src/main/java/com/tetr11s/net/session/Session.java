@@ -15,6 +15,7 @@ import com.tetr11s.game.battle.GarbageLine;
 import com.tetr11s.net.CloseReason;
 import com.tetr11s.net.Connection;
 import com.tetr11s.net.Message;
+import com.tetr11s.net.NetLog;
 
 /**
  * 연결된 상대 한 명과의 P2P 대전 전체: 로비 → 카운트다운 → 게임 → 결과 → 로비 → ...
@@ -233,7 +234,10 @@ public abstract class Session {
             return;
         }
         switch (message) {
-            case Message.Bye bye -> end(SessionListener.End.PEER_LEFT);
+            case Message.Bye bye -> {
+                NetLog.info("상대가 나갔습니다 (Bye). 상태 " + state);
+                end(SessionListener.End.PEER_LEFT);
+            }
             case Message.Attack attack -> {
                 if (state == State.PLAYING) {
                     listener.onAttack(attack.toLines());
@@ -259,6 +263,8 @@ public abstract class Session {
         long silent = connection.millisSinceLastReceive();
         LagMonitor.State lagState = lag.update(silent);
         if (lagState == LagMonitor.State.DISCONNECTED) {
+            NetLog.warn("상대 응답이 없어서 끊음: 마지막 수신 " + silent + "ms 전, 평균 RTT "
+                    + lag.averageRttMillis() + "ms, 상태 " + state, null);
             end(SessionListener.End.TIMEOUT);
             return;
         }
@@ -292,6 +298,8 @@ public abstract class Session {
 
         @Override
         public void onClosed(CloseReason reason, Exception cause) {
+            NetLog.warn("연결이 끊김: " + reason + ", 마지막 수신 " + connection.millisSinceLastReceive()
+                    + "ms 전, 상태 " + state, cause);
             end(reason == CloseReason.PROTOCOL_ERROR
                     ? SessionListener.End.PROTOCOL_ERROR : SessionListener.End.CONNECTION_LOST);
         }
