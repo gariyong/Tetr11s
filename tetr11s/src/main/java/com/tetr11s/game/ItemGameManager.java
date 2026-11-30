@@ -435,10 +435,12 @@ public class ItemGameManager extends GameManager {
             startAttackRecord(scattered);
             recordClearedRows(full);
             sendAttack();
+            lastActionRotation = false;
+            // 줄을 안 지웠어도 고정이므로 점수 계산을 거친다 (콤보가 끊긴다)
+            score.addLock(full.size(), TSpin.NONE, false);
             if (full.isEmpty()) {
                 addGarbageThenSpawn();
             } else {
-                score.addLineClear(full.size());
                 clearingRows = full;
                 current = null;
             }

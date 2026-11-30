@@ -46,7 +46,7 @@ class AiBattleControllerTest extends FxTestBase {
     private GameManager p1;
     private GameManager p2;
     private BattleManager battle;
-    private KeyBindings playerKeys;
+    private KeyBindings playerKeys = new KeyBindings();
 
     @AfterEach
     void stopBattle() {
@@ -114,20 +114,23 @@ class AiBattleControllerTest extends FxTestBase {
     }
 
     @Test
-    void 두_키_묶음_모두_플레이어를_움직이고_AI_보드는_건드리지_않는다() {
+    void 싱글_모드_키로_플레이어를_움직이고_AI_보드는_건드리지_않는다() {
         startAiBattle(SLEEPY_BOT);
         int col1 = p1.getCurrent().col();
         int col2 = p2.getCurrent().col();
 
-        assertTrue(tap(KeyCode.A));
+        assertTrue(tap(KeyCode.LEFT));
         assertEquals(col1 - 1, p1.getCurrent().col());
 
-        assertTrue(tap(KeyCode.RIGHT), "P2 쪽 키도 소비한다");
-        assertEquals(col1, p1.getCurrent().col(), "방향키도 플레이어를 움직인다");
+        assertFalse(tap(KeyCode.A), "로컬 대전 P1 키는 AI 대전에서 쓰지 않는다");
+        assertEquals(col1 - 1, p1.getCurrent().col());
+
+        assertTrue(tap(KeyCode.RIGHT));
+        assertEquals(col1, p1.getCurrent().col());
         assertEquals(col2, p2.getCurrent().col(), "AI 블럭은 키로 움직이지 않는다");
 
-        tap(KeyCode.ENTER);
-        assertFalse(boardIsEmpty(p1), "Enter도 플레이어 하드드롭");
+        tap(KeyCode.SPACE);
+        assertFalse(boardIsEmpty(p1), "Space는 플레이어 하드드롭");
         assertTrue(boardIsEmpty(p2));
     }
 
@@ -149,6 +152,10 @@ class AiBattleControllerTest extends FxTestBase {
         assertEquals(paused, snapshot(p2), "일시정지 중에 AI가 움직였다");
 
         tap(KeyCode.ENTER);
+        Thread.sleep(300);
+        assertEquals(paused, snapshot(p2), "AI 대전에서 Enter는 계속하기 키가 아니다");
+
+        tap(KeyCode.P);   // 싱글 모드의 일시정지 키로 계속한다
         waitUntil(() -> !paused.equals(snapshot(p2)), 5_000, "다시 시작한 뒤 AI가 움직인");
         assertEquals(0, exits);
     }
@@ -171,13 +178,14 @@ class AiBattleControllerTest extends FxTestBase {
     }
 
     @Test
-    void AI_대전_화면은_AI_이름과_두_키_묶음_안내를_보여준다() {
+    void AI_대전_화면은_AI_이름과_싱글_모드_키_안내를_보여준다() {
         startAiBattle(SLEEPY_BOT);
 
         assertTrue(hasText(view, "AI 대전 · " + BattleMode.NORMAL.displayName()));
         assertTrue(hasText(view, "AI: " + Difficulty.HARD.displayName()), "상단에 AI 난이도");
         assertTrue(hasText(view, "AI가 조작합니다"));
-        assertTrue(hasText(view, "A·Left / D·Right : 이동"), "기본 키: P1 A/D, P2 ←/→");
+        assertTrue(hasText(view, "Left / Right : 이동"), "싱글 모드 기본 키: ←/→");
+        assertTrue(hasText(view, "P / Esc : 일시정지"), "싱글 모드 일시정지·종료 키");
         assertFalse(hasText(view, "PLAYER 2"));
         assertFalse(hasText(view, "로컬 대전"));
     }

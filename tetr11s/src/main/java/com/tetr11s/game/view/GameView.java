@@ -58,6 +58,7 @@ public class GameView extends StackPane {
 
     private boolean restartAvailable;   // 게임오버 팝업에 Enter 다시 하기를 보여 줄지 (GameController가 정해 줌)
     private boolean lineClearFlash;   // 지울 줄을 흰색으로 그릴 차례인가 (GameController가 정해 줌)
+    private final ClearNotificationView clearNotification;
 
     public GameView(GameManager game, DefaultPalette palette, KeyBindings bindings) {
         this.game = game;
@@ -79,6 +80,10 @@ public class GameView extends StackPane {
         leftColumn.setMinWidth(140);
 
         StackPane framedBoard = UiSkin.wrapBoardWithCrtFrame(boardView, 9.0);
+        // 보드 위에 T스핀·콤보 등 줄 삭제 알림을 얹는다
+        this.clearNotification = new ClearNotificationView(22);
+        clearNotification.markSeen(game.getLastClear());
+        clearNotification.attachTo(framedBoard, boardView);
         StackPane framedNext = UiSkin.wrapCrtPanel(nextView, 6, new Insets(2), false);
 
         VBox statsContent = new VBox(4,
@@ -126,6 +131,11 @@ public class GameView extends StackPane {
         return furBoxView;
     }
 
+    /** 보드 위 줄 삭제 알림 (테스트용) */
+    public ClearNotificationView clearNotification() {
+        return clearNotification;
+    }
+
     /** 장식 애니메이션(회전 PC/원숭이, 3D 회전 박스) 타이머를 정지한다. */
     public void stopAnimations() {
         pcMonkeyProp.stop();
@@ -161,6 +171,7 @@ public class GameView extends StackPane {
         scoreValue.setText(String.valueOf(game.getScore()));
         levelValue.setText(String.valueOf(game.getLevel()));
         linesValue.setText(String.valueOf(game.getLines()));
+        clearNotification.update(game.getLastClear());
 
         // 게임오버 중에는 일시정지가 안 되므로 게임오버 카드가 우선이다
         if (game.isGameOver()) {

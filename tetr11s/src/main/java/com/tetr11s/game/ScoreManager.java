@@ -3,12 +3,16 @@ package com.tetr11s.game;
 /**
  * 점수, 레벨(속도 단계), 지운 줄 수를 관리함
  * 
- * 점수 규칙
- * 블럭이 한 칸 떨어질 때마다 (자동/수동 무관) 1점 × 레벨
- * 레벨 1(초기 속도)에서는 1점, 속도가 빨라질수록 칸당 점수가 늘어난다
- *
- *  줄을 지우면 한 번에 지운 줄 수에 따라 보너스 × 레벨
- * (1줄 100, 2줄 300, 3줄 500, 4줄 800)
+ * 점수 규칙 (아래 점수는 모두 × 레벨)
+ * - 낙하: 자동 낙하·소프트 드롭은 칸당 1점, 하드 드롭은 칸당 2점
+ *   레벨 1(초기 속도)에서는 1점, 속도가 빨라질수록 칸당 점수가 늘어난다
+ * - 줄 삭제: 1줄 100, 2줄 300, 3줄 500, 4줄(QUAD) 800
+ * - T스핀: 줄 없이 400, 1줄 800, 2줄 1200, 3줄 1600
+ *   T스핀 미니: 줄 없이 100, 1줄 200, 2줄 400
+ * - B2B: QUAD나 T스핀 줄 삭제를 연속으로 하면 줄 삭제 점수 × 1.5
+ *   (사이에 일반 1~3줄 삭제가 끼면 끊긴다, 줄을 안 지운 고정은 영향 없음)
+ * - 콤보: 줄을 지운 고정이 연속되면 50 × 콤보 수 (줄을 안 지운 고정이 나오면 끊긴다)
+ * - 퍼펙트 클리어: 지우고 나서 보드가 완전히 비면 1줄 800, 2줄 1200, 3줄 1800, 4줄 2000
  *
  * 속도 규칙
  * 10줄을 지울 때마다 레벨이 1 오른다 (최대 15)
@@ -21,6 +25,15 @@ public class ScoreManager {
 
     /** 한 번에 지운 줄 수(0~4)별 기본 보너스 */
     private static final int[] LINE_CLEAR_SCORES = {0, 100, 300, 500, 800};
+    /** T스핀으로 지운 줄 수(0~3)별 점수 */
+    private static final int[] T_SPIN_SCORES = {400, 800, 1200, 1600};
+    /** T스핀 미니로 지운 줄 수(0~2)별 점수 */
+    private static final int[] T_SPIN_MINI_SCORES = {100, 200, 400};
+    /** 퍼펙트 클리어로 지운 줄 수(0~4)별 추가 점수 */
+    private static final int[] PERFECT_CLEAR_SCORES = {0, 800, 1200, 1800, 2000};
+
+    public static final int HARD_DROP_POINTS_PER_CELL = 2;
+    public static final int COMBO_POINTS = 50;
 
     private final Difficulty difficulty;
     private final boolean isItemMode;
@@ -28,6 +41,11 @@ public class ScoreManager {
     private int score;
     private int level;
     private int lines;
+    // 줄을 연속으로 지운 횟수 - 1 (-1이면 콤보가 없는 상태)
+    private int combo;
+    // 마지막 줄 삭제가 QUAD나 T스핀이었는가 (B2B 판정용)
+    private boolean backToBackReady;
+    private ClearResult lastClear;
 
     public ScoreManager() {
         this(Difficulty.DEFAULT, false);
@@ -54,20 +72,31 @@ public class ScoreManager {
         score = 0;
         level = 1;
         lines = 0;
+        combo = -1;
+        backToBackReady = false;
+        lastClear = ClearResult.NONE;
     }
 
-    // 블럭이 떨어진 칸 수만큼 점수를 더한다.
+    // 블럭이 떨어진 칸 수만큼 점수를 더한다 (자동 낙하, 소프트 드롭).
     public void addDrop(int cells) {
         if (cells <= 0) {
             return;
         }
-        
+
         score += cells * level;
     }
 
+    // 하드 드롭으로 떨어진 칸 수만큼 점수를 더한다 (칸당 2점).
+    public void addHardDrop(int cells) {
+        if (cells <= 0) {
+            return;
+        }
+        score += cells * HARD_DROP_POINTS_PER_CELL * level;
+    }
+
     /**
-     * 줄을 지웠을 때 보너스를 더하고, 지운 줄 수에 따라 레벨을 올린다.
-     * 보너스는 지우기 전 레벨로 계산한다.
+     * 연쇄 반응(아이템 등)으로 줄이 지워졌을 때 쓴다. T스핀, 퍼펙트 클리어 없이 계산한다.
+     * 줄을 지우지 않았으면(0) 아무 일도 하지 않는다.
      *
      * @param cleared 한 번에 지운 줄 수 (0~4)
      */
@@ -75,11 +104,70 @@ public class ScoreManager {
         if (cleared <= 0) {
             return;
         }
-        int index = Math.min(cleared, LINE_CLEAR_SCORES.length - 1);
-        score += LINE_CLEAR_SCORES[index] * level;
+        addLock(cleared, TSpin.NONE, false);
+    }
 
-        lines += cleared;
-        level = Math.min(MAX_LEVEL, 1 + lines / LINES_PER_LEVEL);
+    /**
+     * 블럭을 고정했을 때 호출한다. 줄을 안 지웠어도(0) 호출해야 콤보가 끊긴다.
+     * 점수는 지우기 전 레벨로 계산하고, 지운 줄 수에 따라 레벨을 올린다.
+     *
+     * @param cleared      이번 고정으로 지운 줄 수
+     * @param tSpin        T스핀 판정
+     * @param perfectClear 지우고 나서 보드가 완전히 비는가
+     * @return 이번 고정의 점수 내역 (getLastClear()로도 볼 수 있다)
+     */
+    public ClearResult addLock(int cleared, TSpin tSpin, boolean perfectClear) {
+        int lineCount = Math.max(0, cleared);
+        TSpin spin = tSpin == null ? TSpin.NONE : tSpin;
+        if (lineCount == 0) {
+            combo = -1;
+        }
+
+        int points = clearPoints(lineCount, spin);
+        boolean difficult = lineCount > 0 && (lineCount >= 4 || spin != TSpin.NONE);
+        boolean b2b = difficult && backToBackReady;
+        if (b2b) {
+            points = points * 3 / 2;
+        }
+        if (lineCount > 0) {
+            backToBackReady = difficult;   // 일반 1~3줄 삭제는 B2B를 끊는다
+            combo++;
+            points += COMBO_POINTS * combo;
+            if (perfectClear) {
+                points += PERFECT_CLEAR_SCORES[Math.min(lineCount, PERFECT_CLEAR_SCORES.length - 1)];
+            }
+        }
+        points *= level;
+        score += points;
+
+        ClearResult result = new ClearResult(lineCount, spin, b2b, Math.max(0, combo),
+                perfectClear && lineCount > 0, points);
+        lastClear = result;
+
+        if (lineCount > 0) {
+            lines += lineCount;
+            level = Math.min(MAX_LEVEL, 1 + lines / LINES_PER_LEVEL);
+        }
+        return result;
+    }
+
+    // 레벨을 곱하기 전의 줄 삭제 / T스핀 점수
+    private static int clearPoints(int lineCount, TSpin spin) {
+        return switch (spin) {
+            case FULL -> T_SPIN_SCORES[Math.min(lineCount, T_SPIN_SCORES.length - 1)];
+            case MINI -> T_SPIN_MINI_SCORES[Math.min(lineCount, T_SPIN_MINI_SCORES.length - 1)];
+            case NONE -> LINE_CLEAR_SCORES[Math.min(lineCount, LINE_CLEAR_SCORES.length - 1)];
+        };
+    }
+
+    /** 마지막으로 블럭을 고정했을 때의 점수 내역 (화면 알림용) */
+    public ClearResult lastClear() {
+        return lastClear;
+    }
+
+    /** 지금 이어지고 있는 콤보 수 (콤보가 없으면 0) */
+    public int combo() {
+        return Math.max(0, combo);
     }
 
     public int score() {

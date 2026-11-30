@@ -43,6 +43,9 @@ public class GameManager {
     protected boolean holdUsed;
     // 지금 지우는 중인 줄 (비어 있으면 줄 삭제 중이 아님)
     protected List<Integer> clearingRows = List.of();
+    // T스핀 판정용: 지금 블럭의 마지막 동작이 회전이었는가, 그때 쓴 벽 킥 순번 (0 = 제자리 회전)
+    protected boolean lastActionRotation;
+    protected int lastKickIndex;
 
     // ----- 대전 -----
     // 상대에게 받아서 아직 보드에 넣지 않은 공격 줄
@@ -104,6 +107,8 @@ public class GameManager {
         lockedCells = List.of();
         held = null;
         holdUsed = false;
+        lastActionRotation = false;
+        lastKickIndex = 0;
         next = nextType.get();
         spawnNext();
     }
@@ -136,10 +141,14 @@ public class GameManager {
         }
 
         Block rotated = current.rotate();
-        for (Cell kick : WallKick.offsets(current.type(), current.rotation())) {
+        List<Cell> kicks = WallKick.offsets(current.type(), current.rotation());
+        for (int i = 0; i < kicks.size(); i++) {
+            Cell kick = kicks.get(i);
             Block candidate = rotated.move(kick.row(), kick.col());
             if (board.canPlace(candidate)) {
                 current = candidate;
+                lastActionRotation = true;
+                lastKickIndex = i;
                 return true;
             }
         }
@@ -161,6 +170,7 @@ public class GameManager {
         }
         Tetromino fromHold = held;
         held = current.type();
+        lastActionRotation = false;
         if (fromHold == null) {
             spawnNext();
         } else {
@@ -189,7 +199,7 @@ public class GameManager {
             distance++;
         }
 
-        score.addDrop(distance);
+        score.addHardDrop(distance);
         lockAndSpawn();
         return distance;
     }
@@ -334,6 +344,16 @@ public class GameManager {
         return score.lines();
     }
 
+    /** 마지막으로 블럭을 고정했을 때의 점수 내역 (T스핀, 콤보, B2B 등 화면 알림용) */
+    public ClearResult getLastClear() {
+        return score.lastClear();
+    }
+
+    /** 지금 이어지고 있는 콤보 수 (콤보가 없으면 0) */
+    public int getCombo() {
+        return score.combo();
+    }
+
     // 현재 레벨의 자동 낙하 속도
     public long getDropIntervalMillis(){
         return score.dropIntervalMillis();
@@ -366,6 +386,7 @@ public class GameManager {
         Block candidate = current.move(dRow, dCol);
         if (board.canPlace(candidate)) {
             current = candidate;
+            lastActionRotation = false;   // 회전 뒤에 움직이면 T스핀이 아니다
             return true;
         }
 
@@ -373,6 +394,8 @@ public class GameManager {
     }
 
     protected void lockAndSpawn() {
+        TSpin tSpin = detectTSpin(current);   // 고정하기 전에 주변 칸을 본다
+        lastActionRotation = false;
         board.lock(current);
         startAttackRecord(current);
         onBlockLocked(current);
@@ -389,6 +412,8 @@ public class GameManager {
         List<Integer> toClear = collectRowsToClear(current);
         recordClearedRows(toClear);   // 지우기 전에 공격 줄 모양을 기록
         sendAttack();
+        // 줄을 안 지웠어도 점수 계산을 거쳐야 콤보가 끊기고, 줄 없는 T스핀 점수도 들어온다.
+        score.addLock(toClear.size(), tSpin, !toClear.isEmpty() && isPerfectClearAfter(toClear));
         if (toClear.isEmpty()) {
             addGarbageThenSpawn();
             return;
@@ -396,13 +421,56 @@ public class GameManager {
 
         // 지울 줄이 있으면 바로 지우지 않고 '줄 삭제 중' 상태로 멈춘다.
         // 점수는 지금 올리고, 실제 삭제와 다음 블럭 생성은 finishLineClear()에서 한다.
-
-        score.addLineClear(toClear.size());
         clearingRows = toClear;
         current = null;   // 방금 블럭은 보드에 고정됐으니 따로 그리지 않는다
     }
 
-        /** 꽉 찬 줄과 서브클래스가 추가로 지울 줄(예: L 아이템)을 위→아래 순서로 중복 없이 합친다. */
+    /**
+     * T스핀 판정 (3코너 규칙). 블럭을 고정하기 직전에 호출한다.
+     * T 블럭이고 마지막 동작이 회전이며, 중심 주변 네 모서리 중 3곳 이상이 막혀 있으면 T스핀이다.
+     * T가 향한 쪽 모서리 2곳이 모두 막혀 있거나 마지막 킥(1×2 이동)으로 회전했으면 FULL, 아니면 MINI.
+     */
+    protected TSpin detectTSpin(Block block) {
+        if (block == null || block.type() != Tetromino.T || !block.shape().isEmpty() || !lastActionRotation) {
+            return TSpin.NONE;
+        }
+        // 3×3 상자 안의 모서리: 왼쪽 위, 오른쪽 위, 오른쪽 아래, 왼쪽 아래 (시계 방향)
+        int[][] corners = {{0, 0}, {0, 2}, {2, 2}, {2, 0}};
+        boolean[] blocked = new boolean[4];
+        int count = 0;
+        for (int i = 0; i < 4; i++) {
+            Cell cell = new Cell(block.row() + corners[i][0], block.col() + corners[i][1]);
+            blocked[i] = !board.isInside(cell) || board.get(cell.row(), cell.col()) != null;
+            if (blocked[i]) {
+                count++;
+            }
+        }
+        if (count < 3) {
+            return TSpin.NONE;
+        }
+        // T가 향한 쪽 모서리: 회전 0(위) → 0,1 / 90(오른쪽) → 1,2 / 180(아래) → 2,3 / 270(왼쪽) → 3,0
+        int r = block.rotation();
+        boolean frontBlocked = blocked[r] && blocked[(r + 1) % 4];
+        boolean lastKick = lastKickIndex == WallKick.offsets(Tetromino.T, 0).size() - 1;
+        return frontBlocked || lastKick ? TSpin.FULL : TSpin.MINI;
+    }
+
+    /** rows 줄을 지우고 나면 보드에 남는 칸이 하나도 없는가 (퍼펙트 클리어) */
+    protected boolean isPerfectClearAfter(List<Integer> rows) {
+        for (int r = 0; r < board.height(); r++) {
+            if (rows.contains(r)) {
+                continue;
+            }
+            for (int c = 0; c < board.width(); c++) {
+                if (board.get(r, c) != null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** 꽉 찬 줄과 서브클래스가 추가로 지울 줄(예: L 아이템)을 위→아래 순서로 중복 없이 합친다. */
     private List<Integer> collectRowsToClear(Block locked) {
         List<Integer> merged = new ArrayList<>(board.fullRows());
         for (int row : extraRowsToClear(locked)) {
