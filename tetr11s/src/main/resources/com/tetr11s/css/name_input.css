@@ -1,27 +1,54 @@
 .name-input {
     /**
-    * 시작 메뉴와 같은 이유로 글꼴을 직접 지정 (한글 Windows 기본 글꼴 문제)
+    * 철판 배경 위 직각 녹색 터미널 입력 창
     */
-    -fx-font-family: "Malgun Gothic";
-    -fx-background-color: #12121c;
-    -fx-padding: 56 24 28 24;
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
+    -fx-background-color: #101417;
+    -fx-background-image: url("../assets/metal_tile.png");
+    -fx-background-repeat: repeat;
+    -fx-background-size: 256 256;
+    -fx-padding: 22 18 22 18;
+}
+
+.terminal-top {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: #03fa05 #03fa05 rgba(3, 250, 5, 0.6) #03fa05;
+    -fx-border-width: 2 2 1 2;
+    -fx-padding: 12 16 10 16;
+}
+
+.terminal-body {
+    -fx-background-color: rgba(14, 21, 15, 0.93);
+    -fx-border-color: transparent #03fa05 transparent #03fa05;
+    -fx-border-width: 0 2 0 2;
+    -fx-padding: 16 18 16 18;
+}
+
+.terminal-bottom {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: rgba(3, 250, 5, 0.6) #03fa05 #03fa05 #03fa05;
+    -fx-border-width: 1 2 2 2;
+    -fx-padding: 10 16 12 16;
 }
 
 .title {
-    -fx-font-size: 40px;
+    -fx-font-size: 28px;
     -fx-font-weight: bold;
-    -fx-text-fill: #f0f000;
+    -fx-text-fill: #0b120c;
+    -fx-background-color: #03fa05;
+    -fx-max-width: Infinity;
+    -fx-alignment: center;
 }
 
 .caption {
     -fx-font-size: 14px;
-    -fx-text-fill: #8c8ca4;
+    -fx-text-fill: #70e874;
 }
 
 .score-value {
-    -fx-font-size: 36px;
+    -fx-font-size: 34px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: #03fa05;
 }
 
 /**
@@ -31,32 +58,38 @@
 .name-field:focused {
     -fx-pref-width: 260;
     -fx-max-width: 260;
-    -fx-font-size: 22px;
+    -fx-font-size: 20px;
     -fx-alignment: center;
-    -fx-text-fill: white;
-    -fx-background-color: #f0f000, #1e1e2c;
-    -fx-background-insets: 0, 0 0 2 0;
-    -fx-background-radius: 4;
+    -fx-text-fill: #03fa05;
+    -fx-prompt-text-fill: rgba(3, 250, 5, 0.45);
+    -fx-background-color: #090e0a;
+    -fx-border-color: #03fa05;
+    -fx-border-width: 1.5;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
 }
 
 .count {
     -fx-font-size: 13px;
-    -fx-text-fill: #8c8ca4;
+    -fx-text-fill: #64d668;
 }
 
 /**
-* 글자 수를 넘으면 빨간색으로
+* 글자 수를 넘으면 주황/빨간색으로
 */
 .count:too-long {
-    -fx-text-fill: #f05050;
+    -fx-text-fill: #ff5555;
+    -fx-font-weight: bold;
 }
 
 .message {
     -fx-font-size: 14px;
-    -fx-text-fill: #f05050;
+    -fx-text-fill: #ff690f;
 }
 
 .key-hint {
-    -fx-font-size: 14px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 13px;
+    -fx-text-fill: #64d668;
+    -fx-max-width: Infinity;
+    -fx-alignment: center;
 }

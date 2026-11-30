@@ -1,107 +1,146 @@
 .scoreboard {
     /**
-    * 시작 메뉴와 같은 이유로 글꼴을 직접 지정 (한글 Windows 기본 글꼴 문제)
+    * 철판 배경 위에 직각 녹색 레트로 터미널 창으로 스코어보드를 표시한다
     */
-    -fx-font-family: "Malgun Gothic";
-    -fx-background-color: #12121c;
-    -fx-padding: 24 24 20 24;
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
+    -fx-background-color: #101417;
+    -fx-background-image: url("../assets/metal_tile.png");
+    -fx-background-repeat: repeat;
+    -fx-background-size: 256 256;
+    -fx-padding: 14 14 14 14;
+}
+
+.terminal-top {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: #03fa05 #03fa05 rgba(3, 250, 5, 0.6) #03fa05;
+    -fx-border-width: 2 2 1 2;
+    -fx-padding: 10 12 8 12;
+}
+
+.terminal-body {
+    -fx-background-color: rgba(14, 21, 15, 0.93);
+    -fx-border-color: transparent #03fa05 transparent #03fa05;
+    -fx-border-width: 0 2 0 2;
+    -fx-padding: 6 12 6 12;
+}
+
+.terminal-bottom {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: rgba(3, 250, 5, 0.6) #03fa05 #03fa05 #03fa05;
+    -fx-border-width: 1 2 2 2;
+    -fx-padding: 8 12 10 12;
 }
 
 .title {
-    -fx-font-size: 40px;
+    -fx-font-size: 26px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: #0b120c;
+    -fx-background-color: #03fa05;
+    -fx-padding: 4 16 4 16;
+    -fx-max-width: Infinity;
+    -fx-alignment: center;
 }
 
-.header-row,
+.header-row {
+    -fx-alignment: center;
+    -fx-padding: 4 0 5 0;
+    -fx-border-color: transparent transparent #03fa05 transparent;
+    -fx-border-width: 0 0 1.5 0;
+}
+
 .score-row {
     -fx-alignment: center;
     -fx-padding: 3 0 3 0;
-    -fx-background-radius: 6;
+    -fx-border-color: transparent transparent rgba(3, 250, 5, 0.22) transparent;
+    -fx-border-width: 0 0 1 0;
 }
 
 .header-row .label {
-    -fx-font-size: 14px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #72ec76;
 }
 
 .score-row .label {
-    -fx-font-size: 20px;
-    -fx-text-fill: #e6e6f0;
+    -fx-font-size: 17px;
+    -fx-text-fill: #03fa05;
 }
 
 /**
-* 아직 기록이 없는 자리는 흐리게
+* 아직 기록이 없는 자리는 흐린 녹색으로
 */
 .score-row.empty-row .label {
-    -fx-text-fill: #4a4a5e;
+    -fx-text-fill: rgba(3, 250, 5, 0.32);
 }
 
 /**
 * 열 너비를 고정해서 줄마다 칸이 맞게. 이름이 길면 끝이 ...으로 줄어든다
 */
 .rank {
-    -fx-min-width: 60;
-    -fx-pref-width: 60;
-    -fx-max-width: 60;
+    -fx-min-width: 52;
+    -fx-pref-width: 52;
+    -fx-max-width: 52;
     -fx-alignment: center;
 }
 
 .name {
-    -fx-min-width: 220;
-    -fx-pref-width: 220;
-    -fx-max-width: 220;
+    -fx-min-width: 210;
+    -fx-pref-width: 210;
+    -fx-max-width: 210;
     -fx-alignment: center-left;
 }
 
 .score {
-    -fx-min-width: 130;
-    -fx-pref-width: 130;
-    -fx-max-width: 130;
+    -fx-min-width: 120;
+    -fx-pref-width: 120;
+    -fx-max-width: 120;
     -fx-alignment: center-right;
 }
 
 .key-hint {
-    -fx-font-size: 14px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 11px;
+    -fx-text-fill: #64d668;
+    -fx-text-alignment: center;
 }
 
 /**
-* 방금 추가된 기록. 색만으로 구분하지 않도록 배경을 채우고 굵게 표시
+* 방금 추가된 기록. 색만으로 구분하지 않도록 반전 배경과 굵게 표시
 */
 .score-row.highlight-row {
-    -fx-background-color: #00b4d8;
+    -fx-background-color: #03fa05;
 }
 
 .score-row.highlight-row .label {
-    -fx-text-fill: #12121c;
+    -fx-text-fill: #0b120c;
     -fx-font-weight: bold;
 }
 
 /**
-* 아래쪽 '시작 메뉴로 / 게임 종료' 선택 (시작 메뉴와 같은 모양)
+* 아래쪽 '시작 메뉴로 / 게임 종료' 선택 (터미널 스타일)
 */
 .menu-item {
-    -fx-pref-width: 200;
+    -fx-pref-width: 210;
     -fx-alignment: center;
     -fx-padding: 5 0 5 0;
-    -fx-font-size: 18px;
-    -fx-text-fill: #b4b4c8;
-    -fx-background-radius: 6;
+    -fx-font-size: 16px;
+    -fx-text-fill: #03fa05;
+    -fx-border-color: rgba(3, 250, 5, 0.45);
+    -fx-border-width: 1;
 }
 
 .menu-item:selected {
-    -fx-background-color: #f0f000;
-    -fx-text-fill: #12121c;
+    -fx-background-color: #ff690f;
+    -fx-border-color: #ffd36a;
+    -fx-text-fill: #0b120c;
     -fx-font-weight: bold;
 }
 
 /**
-* 지금 보고 있는 난이도 (◀ Normal ▶)
+* 지금 보고 있는 모드 / 난이도 (◀ Normal ▶)
 */
 .difficulty-label {
-    -fx-font-size: 18px;
+    -fx-font-size: 15px;
     -fx-font-weight: bold;
-    -fx-text-fill: #f0f000;
-    -fx-padding: 0 0 8 0;
+    -fx-text-fill: #ff8e2b;
+    -fx-padding: 2 0 2 0;
 }

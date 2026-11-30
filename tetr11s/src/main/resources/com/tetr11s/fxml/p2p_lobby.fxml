@@ -20,13 +20,13 @@ P2P 로비: 연결 직후와 매 판이 끝난 뒤의 대기 화면
         onKeyReleased="#onKeyReleased">
         <BorderPane styleClass="start-menu">
                 <top>
-                        <VBox alignment="CENTER" spacing="8">
+                        <VBox alignment="CENTER" spacing="8" styleClass="terminal-top">
                                 <Label text="LOBBY" styleClass="title"/>
                                 <Label fx:id="connectionLabel" styleClass="key-hint"/>
                         </VBox>
                 </top>
                 <center>
-                        <VBox alignment="CENTER" spacing="14">
+                        <VBox alignment="CENTER" spacing="12" styleClass="terminal-body">
                                 <Label fx:id="modeCaptionLabel" styleClass="p2p-caption"/>
                                 <HBox fx:id="modeBox" alignment="CENTER" spacing="8"/>
                                 <Label fx:id="modeDescriptionLabel" styleClass="p2p-sub" wrapText="true"/>
@@ -46,7 +46,7 @@ P2P 로비: 연결 직후와 매 판이 끝난 뒤의 대기 화면
                         </VBox>
                 </center>
                 <bottom>
-                        <VBox alignment="CENTER" spacing="8">
+                        <VBox alignment="CENTER" spacing="8" styleClass="terminal-bottom">
                                 <Label fx:id="networkLabel" styleClass="p2p-network"/>
                                 <Label fx:id="messageLabel" styleClass="message" wrapText="true"/>
                                 <Label fx:id="keyHintLabel" styleClass="key-hint"/>
@@ -54,11 +54,21 @@ P2P 로비: 연결 직후와 매 판이 끝난 뒤의 대기 화면
                 </bottom>
         </BorderPane>
         <VBox fx:id="resultOverlay" alignment="CENTER" styleClass="p2p-result-overlay" visible="false" managed="false">
-                <VBox alignment="CENTER" spacing="14" styleClass="p2p-result-card" maxWidth="360" maxHeight="-Infinity">
-                        <Label fx:id="resultOverlayTitle" styleClass="p2p-result-title"/>
-                        <Label text="대전이 종료되었습니다" styleClass="p2p-sub"/>
-                        <VBox fx:id="resultMenuBox" alignment="CENTER" spacing="8"/>
-                        <Label text="↑↓ 선택   Enter 확인   Esc 시작 메뉴" styleClass="key-hint"/>
+                <VBox alignment="CENTER" spacing="12" styleClass="p2p-result-card" maxWidth="380" maxHeight="-Infinity">
+                        <BorderPane styleClass="p2p-result-bar">
+                                <left>
+                                        <Label text="■ SYSTEM // P2P RESULT" styleClass="p2p-result-bar-text"/>
+                                </left>
+                                <right>
+                                        <Label text="[X]" styleClass="p2p-result-bar-text"/>
+                                </right>
+                        </BorderPane>
+                        <VBox alignment="CENTER" spacing="12" style="-fx-padding: 12 28 0 28;">
+                                <Label fx:id="resultOverlayTitle" styleClass="p2p-result-title"/>
+                                <Label text="대전이 종료되었습니다" styleClass="p2p-sub"/>
+                                <VBox fx:id="resultMenuBox" alignment="CENTER" spacing="8"/>
+                                <Label text="↑↓ 선택   Enter 확인   Esc 시작 메뉴" styleClass="key-hint"/>
+                        </VBox>
                 </VBox>
         </VBox>
 </StackPane>

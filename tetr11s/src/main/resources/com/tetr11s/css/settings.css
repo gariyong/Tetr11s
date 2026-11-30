@@ -1,5 +1,5 @@
 .settings-view {
-    -fx-font-family: "Chosun Centennial", "Gulim", "Malgun Gothic";
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
     -fx-background-color: rgb(27, 27, 30);
 }
 
@@ -252,7 +252,7 @@
 }
 
 .combo-box-popup .list-cell {
-    -fx-font-family: "Chosun Centennial", "Gulim", "Malgun Gothic";
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
     -fx-background-color: rgb(27, 27, 30);
     -fx-text-fill: rgb(3, 250, 5);
     -fx-font-size: 14px;

@@ -1,7 +1,5 @@
 package com.tetr11s.settings;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -65,7 +63,6 @@ import javafx.scene.media.Media;
 import javafx.scene.media.MediaPlayer;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Font;
 import javafx.util.Duration;
 
 /**
@@ -100,13 +97,10 @@ public class SettingsView extends StackPane {
     private static final String ASSET_SET_BASE = "/com/tetr11s/assets/set/";
     private static final String SHUTTER_SFX_RESOURCE =
             "/com/tetr11s/assets/sounds/freesound_community-closing-metal-door-44280.mp3";
-    private static final String TERMINAL_FONT_RESOURCE =
-            "/com/tetr11s/assets/fonts/ChosunCentennial_ttf.ttf";
 
     private static final Image IMG_CRT = loadImage(ASSET_SET_BASE + "set_crt.png");
     private static final Image IMG_MON = loadImage(ASSET_SET_BASE + "set_mon.png");
     private static final Image IMG_SHUTTER = loadImage(ASSET_SET_BASE + "set_shutter.png");
-    private static final String TERMINAL_FONT_FAMILY = loadTerminalFontFamily();
 
     // 아주 약한 CRT 어안렌즈 굴곡 계수
     private static final double FISHEYE_STRENGTH = 0.008;
@@ -215,9 +209,7 @@ public class SettingsView extends StackPane {
 
         getStylesheets().add(getClass().getResource("/com/tetr11s/css/settings.css").toExternalForm());
         getStyleClass().add("settings-view");
-        if (TERMINAL_FONT_FAMILY != null) {
-            setStyle("-fx-font-family: '" + TERMINAL_FONT_FAMILY + "', 'Gulim', 'Malgun Gothic';");
-        }
+        setStyle("-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic';");
 
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);
@@ -1685,9 +1677,9 @@ public class SettingsView extends StackPane {
 
     private boolean saveColorPreset(String selected) {
         try {
-            palette.savePreset(presetValue(selected));
-            setFooterStatus("컬러 프리셋을 저장했습니다.");
-            showMessage("컬러 프리셋", "현재 팔레트를 저장했습니다.");
+            String name = presetValue(selected);
+            palette.savePreset(name);
+            setFooterStatus("컬러 프리셋 [" + name + "]을 저장했습니다.");
             return true;
         } catch (IllegalArgumentException e) {
             showMessage("컬러 프리셋 저장 실패", e.getMessage());
@@ -1713,9 +1705,9 @@ public class SettingsView extends StackPane {
 
     private boolean saveKeyPreset(String selected) {
         try {
-            bindings.savePreset(presetValue(selected));
-            setFooterStatus("키 프리셋을 저장했습니다.");
-            showMessage("키 프리셋", "현재 싱글 키 설정을 저장했습니다.");
+            String name = presetValue(selected);
+            bindings.savePreset(name);
+            setFooterStatus("키 프리셋 [" + name + "]을 저장했습니다.");
             return true;
         } catch (IllegalArgumentException e) {
             showMessage("키 프리셋 저장 실패", e.getMessage());
@@ -1895,18 +1887,6 @@ public class SettingsView extends StackPane {
             return null;
         }
         return new Image(url.toExternalForm());
-    }
-
-    private static String loadTerminalFontFamily() {
-        try (InputStream stream = SettingsView.class.getResourceAsStream(TERMINAL_FONT_RESOURCE)) {
-            if (stream == null) {
-                return null;
-            }
-            Font loaded = Font.loadFont(stream, 16);
-            return loaded == null ? null : loaded.getFamily();
-        } catch (IOException e) {
-            return null;
-        }
     }
 
     private static double clamp(double value) {

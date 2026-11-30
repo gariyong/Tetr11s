@@ -5,11 +5,15 @@ import com.tetr11s.game.GameManager;
 import com.tetr11s.game.controller.GameAction;
 import com.tetr11s.settings.DefaultPalette;
 import com.tetr11s.settings.KeyBindings;
+import com.tetr11s.ui.PcMonkeyProp;
+import com.tetr11s.ui.SpinningFurBoxView;
+import com.tetr11s.ui.UiSkin;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -18,8 +22,9 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 
 /**
- * 게임 화면 전체: 왼쪽 위에 홀드, 가운데 보드, 오른쪽에 다음 블럭, 점수, 상태, 조작 안내.
- * 일시정지하거나 게임오버가 되면 대전 화면과 같은 모양의 안내 카드가 화면 전체를 덮는다.
+ * 게임 화면 전체: 왼쪽 위에 홀드(+회전 박스·PC/원숭이), 가운데 보드(9-slice CRT 베젤),
+ * 오른쪽에 다음 블럭, 터미널 점수판, 조작 안내.
+ * 일시정지하거나 게임오버가 되면 초록 글씨 터미널 팝업이 화면 전체를 덮는다.
  * 상태를 바꾸지 않고, refresh()가 호출되면 GameManager를 읽어서 다시 그리기만 한다.
  */
 public class GameView extends StackPane {
@@ -29,20 +34,23 @@ public class GameView extends StackPane {
     public static final double BASE_WIDTH = 690;
     public static final double BASE_HEIGHT = 644 + BoardView.BUFFER_HEIGHT;
 
-    private static final Font INFO_FONT = Font.font("Monospaced", FontWeight.BOLD, 18);
-    private static final Font HELP_FONT = Font.font("Monospaced", 13);
-    // 일시정지 안내 카드는 BattleView의 일시정지 화면과 같은 글꼴과 색을 쓴다
+    private static final Font INFO_FONT = UiSkin.terminalFont(16, true);
+    private static final Font VALUE_FONT = Font.font("Monospaced", FontWeight.BOLD, 17);
+    private static final Font HELP_FONT = UiSkin.terminalFont(12, false);
+    // 일시정지·게임오버 터미널 팝업 포인트 색
     private static final Color PAUSED_COLOR = Color.rgb(245, 220, 90);
-    private static final Color GAME_OVER_COLOR = Color.rgb(240, 80, 80);
+    private static final Color GAME_OVER_COLOR = Color.rgb(255, 95, 95);
 
     private final GameManager game;
     private final KeyBindings bindings;
     private final BoardView boardView;
     private final NextBlockView nextView;
     private final HoldView holdView;
-    private final Label scoreValue = infoLabel("0");
-    private final Label levelValue = infoLabel("1");
-    private final Label linesValue = infoLabel("0");
+    private final PcMonkeyProp pcMonkeyProp;
+    private final SpinningFurBoxView furBoxView;
+    private final Label scoreValue = valueLabel("0");
+    private final Label levelValue = valueLabel("1");
+    private final Label linesValue = valueLabel("0");
     private final Label overlayTitle = new Label();
     private final Label overlayDetail = new Label();
     private final Label overlayHint = new Label();
@@ -50,7 +58,6 @@ public class GameView extends StackPane {
 
     private boolean restartAvailable;   // 게임오버 팝업에 Enter 다시 하기를 보여 줄지 (GameController가 정해 줌)
     private boolean lineClearFlash;   // 지울 줄을 흰색으로 그릴 차례인가 (GameController가 정해 줌)
-    
 
     public GameView(GameManager game, DefaultPalette palette, KeyBindings bindings) {
         this.game = game;
@@ -59,31 +66,64 @@ public class GameView extends StackPane {
         Board board = game.getBoard();
         this.boardView = new BoardView(palette, board.width(), board.height() - Board.BUFFER_ROWS);
         this.nextView = new NextBlockView(palette);
-        this.holdView = new HoldView(palette, INFO_FONT, Color.WHITE);
+        this.holdView = new HoldView(palette, INFO_FONT, UiSkin.PHOSPHOR_GREEN);
+        this.furBoxView = new SpinningFurBoxView(96);
+        this.pcMonkeyProp = new PcMonkeyProp(112, true, false);
 
-        VBox side = new VBox(10,
-                infoLabel("NEXT"), nextView,
+        // 왼쪽 열: HOLD + 3D 회전 박스 + 코너 회전 PC & 2프레임 원숭이
+        Region leftSpacer = new Region();
+        VBox.setVgrow(leftSpacer, Priority.ALWAYS);
+        VBox leftColumn = new VBox(14, holdView, furBoxView, leftSpacer, pcMonkeyProp);
+        leftColumn.setAlignment(Pos.TOP_CENTER);
+        leftColumn.setPrefWidth(140);
+        leftColumn.setMinWidth(140);
+
+        StackPane framedBoard = UiSkin.wrapBoardWithCrtFrame(boardView, 9.0);
+        StackPane framedNext = UiSkin.wrapCrtPanel(nextView, 6, new Insets(2), false);
+
+        VBox statsContent = new VBox(4,
                 infoLabel("SCORE"), scoreValue,
                 infoLabel("LEVEL"), levelValue,
                 infoLabel("LINES"), linesValue,
-                infoLabel("MODE"), infoLabel(game.getDifficulty().displayName()),
-                helpLabel());
+                infoLabel("MODE"), valueLabel(game.getDifficulty().displayName()));
+        statsContent.setAlignment(Pos.TOP_LEFT);
+        StackPane statsBox = UiSkin.wrapCrtPanel(statsContent, 6, new Insets(8, 10, 8, 10), true);
+        statsBox.setPrefWidth(164);
+
+        StackPane helpBox = UiSkin.wrapCrtPanel(helpLabel(), 5, new Insets(7, 9, 7, 9), false);
+        helpBox.setPrefWidth(164);
+
+        VBox side = new VBox(8,
+                infoLabel("NEXT"), framedNext,
+                statsBox,
+                helpBox);
         side.setAlignment(Pos.TOP_LEFT);
+        side.setPrefWidth(168);
 
-        HBox content = new HBox(24, holdView, boardView, side);
+        HBox content = new HBox(14, leftColumn, framedBoard, side);
+        content.setAlignment(Pos.TOP_CENTER);
         // 보드 캔버스 위쪽은 버퍼 줄 자리라서, 홀드·옆 정보는 그만큼 내려 보드 테두리와 맞춘다
-        HBox.setMargin(holdView, new Insets(BoardView.BUFFER_HEIGHT, 0, 0, 0));
-        HBox.setMargin(side, new Insets(BoardView.BUFFER_HEIGHT, 0, 0, 0));
-        content.setPadding(new Insets(20));
-        content.setStyle("-fx-background-color: #1e1e1e;");
+        HBox.setMargin(leftColumn, new Insets(BoardView.BUFFER_HEIGHT - 8, 0, 0, 0));
+        HBox.setMargin(side, new Insets(BoardView.BUFFER_HEIGHT - 8, 0, 0, 0));
+        content.setPadding(new Insets(12, 12, 12, 12));
 
+        UiSkin.applyMetalBackground(this);
+        Region scrim = UiSkin.createMetalScrim(0.45);
         this.overlay = overlay();
-        getChildren().addAll(content, overlay);
+        getChildren().addAll(scrim, content, overlay);
 
         // 내부 레이아웃 고정
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);
         setMaxSize(BASE_WIDTH, BASE_HEIGHT);
+    }
+
+    public PcMonkeyProp pcMonkeyProp() {
+        return pcMonkeyProp;
+    }
+
+    public SpinningFurBoxView furBoxView() {
+        return furBoxView;
     }
 
     /** 게임오버 뒤 Enter로 다시 시작할 수 있는지 알려 준다. 게임오버 팝업 안내 문구에 쓰인다. */
@@ -147,29 +187,24 @@ public class GameView extends StackPane {
         overlay.setVisible(true);
     }
 
-    /** 대전 화면의 결과 오버레이와 같은 모양: 어둡게 덮은 바탕 위 가운데 카드. 글은 상태에 따라 바뀐다. */
+    /** 초록 글씨 터미널 팝업 카드: 어둡게 덮은 바탕 위 직각 녹색 외곽선 터미널 창. */
     private VBox overlay() {
-        overlayTitle.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 38));
+        overlayTitle.setFont(UiSkin.terminalFont(34, true));
 
-        overlayDetail.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 18));
-        overlayDetail.setTextFill(Color.rgb(220, 224, 240));
+        overlayDetail.setFont(UiSkin.terminalFont(17, true));
+        overlayDetail.setTextFill(UiSkin.PHOSPHOR_GREEN);
 
-        overlayHint.setFont(Font.font("Malgun Gothic", 15));
-        overlayHint.setTextFill(Color.rgb(175, 180, 200));
+        overlayHint.setFont(UiSkin.terminalFont(14, false));
+        overlayHint.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
-        VBox card = new VBox(14, overlayTitle, overlayDetail, overlayHint);
-        card.setAlignment(Pos.CENTER);
-        card.setPadding(new Insets(32, 48, 32, 48));
-        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        card.setStyle("-fx-background-color: #1d2033; -fx-background-radius: 14; "
-                + "-fx-border-color: #4a5178; -fx-border-width: 2; -fx-border-radius: 14;");
-
-        VBox box = new VBox(card);
-        box.setAlignment(Pos.CENTER);
-        box.setStyle("-fx-background-color: rgba(9, 10, 22, 0.78);");
-        box.setVisible(false);
-        box.setMouseTransparent(true);
-        return box;
+        StackPane card = UiSkin.createTerminalPopupCard(
+                "SYSTEM // 1P TERMINAL",
+                overlayTitle,
+                UiSkin.terminalDivider(),
+                overlayDetail,
+                UiSkin.terminalDivider(),
+                overlayHint);
+        return UiSkin.createTerminalOverlay(card);
     }
 
     /** 현재 키 설정으로 조작 안내를 만든다. */
@@ -184,7 +219,7 @@ public class GameView extends StackPane {
                 key(GameAction.QUIT) + " : 종료");
         Label help = new Label(text);
         help.setFont(HELP_FONT);
-        help.setTextFill(Color.rgb(160, 160, 160));
+        help.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
         return help;
     }
 
@@ -195,6 +230,13 @@ public class GameView extends StackPane {
     private static Label infoLabel(String text) {
         Label label = new Label(text);
         label.setFont(INFO_FONT);
+        label.setTextFill(UiSkin.PHOSPHOR_GREEN);
+        return label;
+    }
+
+    private static Label valueLabel(String text) {
+        Label label = new Label(text);
+        label.setFont(VALUE_FONT);
         label.setTextFill(Color.WHITE);
         return label;
     }

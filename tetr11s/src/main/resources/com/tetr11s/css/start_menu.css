@@ -1,49 +1,83 @@
 .start-menu {
-    /** 
-    * 한글 Windows에서는 JavaFX 기본 글꼴이 Consolas Italic으로 잘못 잡혀서 직접 지정한다 
+    /**
+    * 서브메뉴·P2P 화면 공통: 철판 배경 위에 직각 녹색 레트로 터미널 창을 띄운다
     */
-    -fx-font-family: "Malgun Gothic";
-    -fx-background-color: #12121c;
-    -fx-padding: 56 24 28 24;
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
+    -fx-background-color: #101417;
+    -fx-background-image: url("../assets/metal_tile.png");
+    -fx-background-repeat: repeat;
+    -fx-background-size: 256 256;
+    -fx-padding: 18;
+}
+
+.terminal-top {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: #03fa05 #03fa05 rgba(3, 250, 5, 0.6) #03fa05;
+    -fx-border-width: 2 2 1 2;
+    -fx-padding: 12 16 10 16;
+}
+
+.terminal-body {
+    -fx-background-color: rgba(14, 21, 15, 0.93);
+    -fx-border-color: transparent #03fa05 transparent #03fa05;
+    -fx-border-width: 0 2 0 2;
+    -fx-padding: 14 18 14 18;
+}
+
+.terminal-bottom {
+    -fx-background-color: rgba(14, 21, 15, 0.95);
+    -fx-border-color: rgba(3, 250, 5, 0.6) #03fa05 #03fa05 #03fa05;
+    -fx-border-width: 1 2 2 2;
+    -fx-padding: 10 16 12 16;
 }
 
 .title {
-    -fx-font-size: 60px;
+    -fx-font-size: 32px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: #0b120c;
+    -fx-background-color: #03fa05;
+    -fx-padding: 4 20 4 20;
+    -fx-alignment: center;
+    -fx-max-width: Infinity;
 }
 
 .menu-item {
-    -fx-pref-width: 260;
+    -fx-pref-width: 280;
     -fx-alignment: center;
-    -fx-padding: 10 0 10 0;
-    -fx-font-size: 24px;
-    -fx-text-fill: #b4b4c8;
-    -fx-background-radius: 6;
+    -fx-padding: 9 12 9 12;
+    -fx-font-size: 19px;
+    -fx-text-fill: #03fa05;
+    -fx-background-color: rgba(10, 16, 11, 0.88);
+    -fx-border-color: rgba(3, 250, 5, 0.55);
+    -fx-border-width: 1.5;
+    -fx-cursor: hand;
 }
 
-/** 
-* 색만으로 구분하지 않도록 선택된 항목은 배경을 채워서 표시
+/**
+* 색만으로 구분하지 않도록 선택된 항목은 반전 채움 + 굵게 표시
 */
 .menu-item:selected {
-    -fx-background-color: #f0f000;
-    -fx-text-fill: #12121c;
+    -fx-background-color: #ff690f;
+    -fx-border-color: #ffd36a;
+    -fx-text-fill: #0e100d;
     -fx-font-weight: bold;
 }
 
 .message {
-    -fx-font-size: 14px;
-    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-text-fill: #8cf590;
+    -fx-text-alignment: center;
 }
 
 .key-hint {
-    -fx-font-size: 14px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 12px;
+    -fx-text-fill: #58c95c;
+    -fx-text-alignment: center;
 }
 
 .corner-setting {
     -fx-font-size: 14px;
-    -fx-text-fill: white;
+    -fx-text-fill: #03fa05;
     -fx-cursor: hand;
 }
 

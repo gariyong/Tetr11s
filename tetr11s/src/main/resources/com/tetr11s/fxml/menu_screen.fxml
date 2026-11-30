@@ -16,16 +16,16 @@
         onKeyPressed="#onKeyPressed"
         onKeyReleased="#onKeyReleased">
         <top>
-                <VBox alignment="CENTER" spacing="8">
+                <VBox alignment="CENTER" spacing="8" styleClass="terminal-top">
                         <Label fx:id="titleLabel" styleClass="title"/>
                         <Label fx:id="subtitleLabel" styleClass="key-hint"/>
                 </VBox>
         </top>
         <center>
-                <VBox fx:id="menuBox" alignment="CENTER" spacing="12"/>
+                <VBox fx:id="menuBox" alignment="CENTER" spacing="12" styleClass="terminal-body"/>
         </center>
         <bottom>
-                <VBox alignment="CENTER" spacing="10">
+                <VBox alignment="CENTER" spacing="10" styleClass="terminal-bottom">
                         <!-- 선택한 항목의 설명 -->
                         <Label fx:id="descriptionLabel" styleClass="message" wrapText="true"/>
                         <!-- 안내나 에러 메시지 (예: 준비 중입니다, 상대와 연결이 끊겼습니다) -->
