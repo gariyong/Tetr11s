@@ -9,6 +9,8 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import com.tetr11s.game.battle.AttackCalculator;
+import com.tetr11s.game.battle.GarbageLine;
 import com.tetr11s.game.item.Item;
 import com.tetr11s.game.tetromino.Block;
 import com.tetr11s.game.tetromino.Cell;
@@ -531,6 +533,39 @@ public class ItemGameManager extends GameManager {
             }
         }
         return rows;
+    }
+
+    @Override
+    protected boolean shouldSendAttackOnLock(Block locked) {
+        // 무게추(W)는 블럭/줄을 지워도 상대에게 공격 줄을 보내지 않는다
+        return currentItem != Item.W;
+    }
+
+    @Override
+    protected List<GarbageLine> attackLinesFor(List<Integer> rows) {
+        if (currentItem != Item.L || current == null) {
+            return super.attackLinesFor(rows);
+        }
+        // L 아이템으로 지운 줄은 기존 보드 빈칸 모양 대신 테트로미노 자리만 구멍 낸 깔끔한 공격 줄을 만든다
+        Set<Integer> lineClearItemRows = new HashSet<>(extraRowsToClear(current));
+        List<GarbageLine> result = new ArrayList<>();
+        for (int row : rows) {
+            if (lineClearItemRows.contains(row)) {
+                boolean[] filled = new boolean[board.width()];
+                boolean any = false;
+                for (int col = 0; col < board.width(); col++) {
+                    boolean hole = isLockedCell(row, col);
+                    filled[col] = !hole;
+                    any |= filled[col];
+                }
+                if (any) {
+                    result.add(new GarbageLine(filled));
+                }
+            } else {
+                result.addAll(AttackCalculator.linesOf(board, List.of(row), getLockedCells()));
+            }
+        }
+        return List.copyOf(result);
     }
 
     @Override

@@ -410,8 +410,10 @@ public class GameManager {
 
         //아이템으로 지울 때도 호환 되도록 꽉찬 줄이 아니라 지울 줄로 바꿈
         List<Integer> toClear = collectRowsToClear(current);
-        recordClearedRows(toClear);   // 지우기 전에 공격 줄 모양을 기록
-        sendAttack();
+        if (shouldSendAttackOnLock(current)) {
+            recordClearedRows(toClear);   // 지우기 전에 공격 줄 모양을 기록
+            sendAttack();
+        }
         // 줄을 안 지웠어도 점수 계산을 거쳐야 콤보가 끊기고, 줄 없는 T스핀 점수도 들어온다.
         score.addLock(toClear.size(), tSpin, !toClear.isEmpty() && isPerfectClearAfter(toClear));
         if (toClear.isEmpty()) {
@@ -487,6 +489,11 @@ public class GameManager {
         return List.of();
     }
 
+    /** 이번 고정으로 지워진 줄을 상대에게 공격으로 보낼지 여부 (무게추 W는 공격하지 않는다). */
+    protected boolean shouldSendAttackOnLock(Block locked) {
+        return true;
+    }
+
     /**
      * 줄을 지우기 "전에" 호출해서 상대에게 보낼 공격 줄 모양을 기록한다.
      * 줄 삭제 아이템처럼 꽉 차지 않은 줄을 지우는 서브클래스도 지우기 전에 이 메서드를 호출한다.
@@ -497,9 +504,22 @@ public class GameManager {
         if (rows.isEmpty()) {
             return;
         }
-        pendingAttack.addAll(AttackCalculator.linesOf(board, rows, lockedCells));
+        pendingAttack.addAll(attackLinesFor(rows));
         clearedThisLock += rows.size();
         lockedCells = cellsAfterClearing(lockedCells, rows);
+    }
+
+    /** 지울 줄을 상대에게 보낼 공격 줄 모양으로 변환한다. */
+    protected List<GarbageLine> attackLinesFor(List<Integer> rows) {
+        return AttackCalculator.linesOf(board, rows, lockedCells);
+    }
+
+    protected List<Cell> getLockedCells() {
+        return lockedCells;
+    }
+
+    protected boolean isLockedCell(int row, int col) {
+        return lockedCells.contains(new Cell(row, col));
     }
 
     // 블럭을 고정하면 이번 고정의 공격 기록을 새로 시작한다
