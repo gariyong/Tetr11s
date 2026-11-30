@@ -11,6 +11,7 @@ import java.util.function.Consumer;
 
 import com.tetr11s.app.ScreenManager;
 import com.tetr11s.audio.BgmManager;
+import com.tetr11s.audio.BgmTrack;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.controller.BattleKeyBindings;
 import com.tetr11s.game.controller.GameAction;
@@ -159,6 +160,8 @@ public class SettingsView extends StackPane {
     private Slider volumeSlider;
     private Label volumeValueLabel;
     private ToggleButton muteToggle;
+    private Button bgmTetrisBtn;
+    private Button bgmYellowForestBtn;
     private Label footerStatusLabel;
     private Button backButton;
 
@@ -699,9 +702,10 @@ public class SettingsView extends StackPane {
         return keyScrollPane;
     }
 
-    // 4. 기타 탭 (소리 / 기록 초기화 / 전체 초기화)
+    // 4. 기타 탭 (소리 / 음악 / 기록 초기화 / 전체 초기화)
     private VBox createOtherTab(List<List<Control>> rows) {
         VBox panel = tabPanel();
+        panel.setSpacing(14);
 
         // 소리
         VBox soundBlock = new VBox(6);
@@ -760,6 +764,25 @@ public class SettingsView extends StackPane {
         soundRow.setAlignment(Pos.CENTER_LEFT);
         soundBlock.getChildren().add(soundRow);
         panel.getChildren().add(soundBlock);
+
+        // 음악 선택 (EASY * NORMAL * HARD 형식과 동일)
+        VBox bgmTrackBlock = new VBox(6);
+        bgmTrackBlock.getChildren().add(headingLabel("## 음악"));
+
+        bgmTetrisBtn = choiceButton(BgmTrack.TETRIS.displayName(),
+                () -> applyBgmTrackChoice(BgmTrack.TETRIS));
+        bgmYellowForestBtn = choiceButton(BgmTrack.YELLOW_FOREST.displayName(),
+                () -> applyBgmTrackChoice(BgmTrack.YELLOW_FOREST));
+
+        int trackRowIdx = rows.size();
+        registerControl(bgmTetrisBtn, 3, trackRowIdx, 0);
+        registerControl(bgmYellowForestBtn, 3, trackRowIdx, 1);
+        rows.add(List.of(bgmTetrisBtn, bgmYellowForestBtn));
+
+        HBox trackRow = new HBox(8, bgmTetrisBtn, starSeparator(), bgmYellowForestBtn);
+        trackRow.setAlignment(Pos.CENTER_LEFT);
+        bgmTrackBlock.getChildren().add(trackRow);
+        panel.getChildren().add(bgmTrackBlock);
 
         // 기록 초기화
         VBox scoreResetBlock = new VBox(6);
@@ -867,7 +890,8 @@ public class SettingsView extends StackPane {
 
         VBox musicGroup = new VBox(4,
                 creditHeading("----음악----"),
-                creditLine("Patrick de Arteaga"));
+                creditLine("Patrick de Arteaga"),
+                creditLine("talmoer"));
         musicGroup.setAlignment(Pos.CENTER);
 
         box.getChildren().addAll(devGroup, designGroup, musicGroup);
@@ -1383,6 +1407,12 @@ public class SettingsView extends StackPane {
         refreshUi();
     }
 
+    private void applyBgmTrackChoice(BgmTrack track) {
+        BgmManager.setTrack(track);
+        setFooterStatus("배경음악을 " + track.displayName() + "로 변경했습니다.");
+        refreshUi();
+    }
+
     private void updateVolumeLabel(double volumeRatio) {
         if (volumeValueLabel != null) {
             volumeValueLabel.setText(Math.round(volumeRatio * 100.0) + "%");
@@ -1437,6 +1467,10 @@ public class SettingsView extends StackPane {
                 muteToggle.setSelected(bgmMuted);
                 updateMuteVisual(bgmMuted);
             }
+            BgmTrack currentTrack = SettingsStore.loadBgmTrack();
+            updateChoiceButton(bgmTetrisBtn, BgmTrack.TETRIS.displayName(), currentTrack == BgmTrack.TETRIS);
+            updateChoiceButton(bgmYellowForestBtn, BgmTrack.YELLOW_FOREST.displayName(),
+                    currentTrack == BgmTrack.YELLOW_FOREST);
             updateKeyButtons();
             drawSamples();
         } finally {

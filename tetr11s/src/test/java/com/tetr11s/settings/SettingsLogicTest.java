@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import com.tetr11s.audio.BgmManager;
+import com.tetr11s.audio.BgmTrack;
 import com.tetr11s.game.controller.GameAction;
 import com.tetr11s.game.tetromino.Tetromino;
 
@@ -113,5 +115,26 @@ class SettingsLogicTest {
 
         assertEquals(com.tetr11s.game.Difficulty.NORMAL, SettingsStore.loadDifficulty());
         assertEquals(1.0, SettingsStore.loadScale());
+        assertEquals(BgmTrack.TETRIS, SettingsStore.loadBgmTrack());
+    }
+
+    @Test
+    void 배경음악_트랙_기본값은_TETRIS이고_모든_트랙_리소스가_존재한다() {
+        assertEquals(BgmTrack.TETRIS, SettingsStore.loadBgmTrack());
+        assertEquals(BgmTrack.TETRIS, BgmTrack.fromSaved(null));
+        assertEquals(BgmTrack.TETRIS, BgmTrack.fromSaved("UNKNOWN_TRACK"));
+
+        for (BgmTrack track : BgmTrack.values()) {
+            assertTrue(BgmManager.class.getResource(track.resourcePath()) != null,
+                    "BGM 리소스 누락: " + track.resourcePath());
+        }
+
+        BgmManager.setTrack(BgmTrack.YELLOW_FOREST);
+        assertEquals(BgmTrack.YELLOW_FOREST, SettingsStore.loadBgmTrack());
+        assertEquals(BgmTrack.YELLOW_FOREST, BgmManager.getTrack());
+
+        BgmManager.setTrack(BgmTrack.TETRIS);
+        assertEquals(BgmTrack.TETRIS, SettingsStore.loadBgmTrack());
+        assertEquals(BgmTrack.TETRIS, BgmManager.getTrack());
     }
 }

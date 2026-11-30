@@ -513,6 +513,24 @@ public class GameManager {
         lockedCells = List.copyOf(cells);
     }
 
+    /**
+     * 이번 고정에서 추가로 채워진 칸(예: 물 블록)을 공격 줄 구멍 대상(lockedCells)에 합친다.
+     * 물로 완성된 줄이 상대에게 꽉 찬 공격 줄로 전송되지 않도록 한다.
+     */
+    protected void addAttackExcludedCells(List<Cell> extraCells) {
+        if (extraCells == null || extraCells.isEmpty()) {
+            return;
+        }
+        List<Cell> merged = new ArrayList<>(lockedCells.size() + extraCells.size());
+        merged.addAll(lockedCells);
+        for (Cell c : extraCells) {
+            if (!merged.contains(c)) {
+                merged.add(c);
+            }
+        }
+        lockedCells = List.copyOf(merged);
+    }
+
     // 이번 고정에서 모두 합쳐 2줄 이상 지웠으면 공격 줄을 보낸다
     protected void sendAttack() {
         if (clearedThisLock >= AttackCalculator.MIN_LINES_FOR_ATTACK && !pendingAttack.isEmpty()) {

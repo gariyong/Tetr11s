@@ -12,6 +12,8 @@ import java.util.Set;
 
 import com.tetr11s.game.Board;
 import com.tetr11s.game.GameManager;
+import com.tetr11s.game.ItemGameManager;
+import com.tetr11s.game.item.Item;
 import com.tetr11s.game.tetromino.Block;
 import com.tetr11s.game.tetromino.Cell;
 import com.tetr11s.game.tetromino.Tetromino;
@@ -83,7 +85,20 @@ public final class AiPlanner {
             return Optional.empty();
         }
         AiGrid grid = AiGrid.from(game.getBoard());
-        return Optional.of(plan(grid, current, game.getNext(), game.getHeld(), game.canHold()));
+        boolean canHold = game.canHold();
+        if (canHold && game instanceof ItemGameManager itemGame) {
+            Item currentItem = itemGame.getCurrentItem();
+            Item swappedItem = game.getHeld() != null ? itemGame.getHeldItemType() : itemGame.getNextItemType();
+            // 특수 형태(무게추 W / 메테오 M)는 일반 2x2 O블럭과 모양·물리가 달라 홀드 시뮬레이션 오판을 막는다
+            if (isSpecialShapeItem(currentItem) || isSpecialShapeItem(swappedItem)) {
+                canHold = false;
+            }
+        }
+        return Optional.of(plan(grid, current, game.getNext(), game.getHeld(), canHold));
+    }
+
+    private static boolean isSpecialShapeItem(Item item) {
+        return item == Item.W || item == Item.M;
     }
 
     /**

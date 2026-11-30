@@ -161,10 +161,8 @@ public class Board{
     }
 
     public Item getItem(int row, int col) {
-        if (!isInside(new Cell(row, col))) {
-            throw new IllegalArgumentException("보드 밖의 칸: (" + row + ", " + col + ")");
-        }
-        return items[row][col];
+        checkInside(row, col);
+        return grid[row][col] == null ? null : items[row][col];
     }
 
     public void setItem(int row, int col, Item item) {
@@ -172,35 +170,58 @@ public class Board{
     }
 
     public void setItem(int row, int col, Item item, int groupId) {
-        if (!isInside(new Cell(row, col))) {
-            throw new IllegalArgumentException("보드 밖의 칸: (" + row + ", " + col + ")");
+        checkInside(row, col);
+        if (item == null || grid[row][col] == null) {
+            items[row][col] = null;
+            itemGroup[row][col] = 0;
+            return;
         }
         items[row][col] = item;
-        itemGroup[row][col] = item == null ? 0 : groupId;
+        itemGroup[row][col] = groupId;
     }
 
     public int getItemGroup(int row, int col) {
         checkInside(row, col);
-        return itemGroup[row][col];
+        return (grid[row][col] == null || items[row][col] == null) ? 0 : itemGroup[row][col];
     }
 
     public void fillCell(int row, int col, Tetromino type, Item item) {
-        if (!isInside(new Cell(row, col)) || grid[row][col] != null) {
+        if (type == null || !isInside(new Cell(row, col)) || grid[row][col] != null) {
             return;
         }
         grid[row][col] = type;
         items[row][col] = item;
+        itemGroup[row][col] = 0;
+        garbage[row][col] = false;
+        water[row][col] = false;
+        waterStartMs[row][col] = 0L;
     }
 
     /** 물 블록으로 칸을 채운다. startAtMs는 화면에서 차오르기 시작할 시각(System.currentTimeMillis 기준). */
     public void fillWaterCell(int row, int col, Tetromino type, long startAtMs) {
-        if (!isInside(new Cell(row, col)) || grid[row][col] != null) {
+        if (type == null || !isInside(new Cell(row, col)) || grid[row][col] != null) {
             return;
         }
         grid[row][col] = type;
         items[row][col] = null;
+        itemGroup[row][col] = 0;
+        garbage[row][col] = false;
         water[row][col] = true;
         waterStartMs[row][col] = startAtMs;
+    }
+
+    /** 모든 셀 메타데이터(아이템·그룹·공격줄·물 상태)를 함께 채운다 (메테오 비산·칸 이동용). */
+    void fillCellWithMeta(int row, int col, Tetromino type, Item item, int groupId,
+                          boolean isGarbage, boolean isWater, long waterStart) {
+        if (type == null || !isInside(new Cell(row, col)) || grid[row][col] != null) {
+            return;
+        }
+        grid[row][col] = type;
+        items[row][col] = item;
+        itemGroup[row][col] = item == null ? 0 : groupId;
+        garbage[row][col] = isGarbage;
+        water[row][col] = isWater;
+        waterStartMs[row][col] = isWater ? waterStart : 0L;
     }
 
     public boolean isWater(int row, int col) {
@@ -231,8 +252,12 @@ public class Board{
         }
         Tetromino type = grid[fromRow][fromCol];
         Item item = items[fromRow][fromCol];
+        int group = itemGroup[fromRow][fromCol];
+        boolean isGarbage = garbage[fromRow][fromCol];
+        boolean isWater = water[fromRow][fromCol];
+        long waterStart = waterStartMs[fromRow][fromCol];
         clearCell(fromRow, fromCol);
-        fillCell(toRow, toCol, type, item);
+        fillCellWithMeta(toRow, toCol, type, item, group, isGarbage, isWater, waterStart);
     }
 
     public void clearCell(int row, int col) {
@@ -258,14 +283,21 @@ public class Board{
         return true;
     }
 
-    // 블럭을 보드에 고정(각 칸에 블럭 종류를 기록)
+    // 블럭을 보드에 고정(각 칸에 블럭 종류를 기록하고, 빈 칸에 남아 있을 수 있는 메타데이터를 초기화)
     public void lock(Block block){
         if (!canPlace(block)) {
             throw new IllegalStateException("놓을 수 없는 위치에 고정하려 함: " + block);
         }
 
         for(Cell c : block.cells()){
-            grid[c.row()][c.col()] = block.type();
+            int r = c.row();
+            int col = c.col();
+            grid[r][col] = block.type();
+            items[r][col] = null;
+            itemGroup[r][col] = 0;
+            garbage[r][col] = false;
+            water[r][col] = false;
+            waterStartMs[r][col] = 0L;
         }
     }
 

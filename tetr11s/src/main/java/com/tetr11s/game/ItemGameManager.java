@@ -69,6 +69,9 @@ public class ItemGameManager extends GameManager {
     private boolean pendingMeteorChemistry;
     private long meteorChemistryReadyAtMs;
     private Block suspendedCurrentAfterClear;
+    private Item suspendedCurrentItem;
+    private List<Integer> suspendedCurrentItemIndices = List.of();
+    private boolean suspendedWeightCrushing;
     private long shakeStartMs;
     private double shakeIntensity;
     private int nextItemGroupId = 1;
@@ -115,6 +118,9 @@ public class ItemGameManager extends GameManager {
         pendingMeteorChemistry = false;
         meteorChemistryReadyAtMs = 0L;
         suspendedCurrentAfterClear = null;
+        suspendedCurrentItem = null;
+        suspendedCurrentItemIndices = List.of();
+        suspendedWeightCrushing = false;
         shakeStartMs = 0L;
         shakeIntensity = 0.0;
         nextItemGroupId = 1;
@@ -140,6 +146,14 @@ public class ItemGameManager extends GameManager {
     }
 
     @Override
+    public boolean rotateClockwise() {
+        if (currentItem == Item.W || currentItem == Item.M) {
+            return false;
+        }
+        return super.rotateClockwise();
+    }
+
+    @Override
     public boolean softDrop() {
         if (currentItem == Item.W) {
             if (!canAct()) {
@@ -152,10 +166,16 @@ public class ItemGameManager extends GameManager {
 
     @Override
     public int hardDrop() {
-        if (currentItem == Item.W) {
+        if (!canAct()) {
+            return 0;
+        }
+        if (pendingMeteorChemistry) {
+            flushMeteorChemistry(System.currentTimeMillis(), true);
             if (!canAct()) {
                 return 0;
             }
+        }
+        if (currentItem == Item.W) {
             int distance = 0;
             while (stepWeightDown()) {
                 distance++;
@@ -169,15 +189,27 @@ public class ItemGameManager extends GameManager {
 
     @Override
     public boolean tick() {
+        if (!canAct()) {
+            return false;
+        }
         if (currentItem == Item.W) {
-            if (!canAct()) {
-                return false;
-            }
             if (stepWeightDown()) {
                 return true; // 무게추는 점수 없이 하강
             }
+            if (pendingMeteorChemistry) {
+                flushMeteorChemistry(System.currentTimeMillis(), true);
+                if (!canAct()) {
+                    return false;
+                }
+            }
             lockAndSpawn();
             return false;
+        }
+        if (pendingMeteorChemistry && !board.canPlace(current.move(1, 0))) {
+            flushMeteorChemistry(System.currentTimeMillis(), true);
+            if (!canAct()) {
+                return false;
+            }
         }
         return super.tick();
     }
@@ -208,8 +240,13 @@ public class ItemGameManager extends GameManager {
         itemFromHold = heldItem;
         itemIndicesFromHold = heldItemIndices;
         heldItem = currentItem;
-        heldItemIndices = currentItemIndices;
-        return super.hold();
+        heldItemIndices = currentItem == null ? List.of() : currentItemIndices;
+        try {
+            return super.hold();
+        } finally {
+            itemFromHold = null;
+            itemIndicesFromHold = List.of();
+        }
     }
 
     /** 무게추가 이미 블럭을 부수기 시작했으면 홀드할 수 없다 (부순 칸을 되돌릴 수 없으므로) */
@@ -239,7 +276,7 @@ public class ItemGameManager extends GameManager {
         }
         // 같은 블럭 모양이 회전 0으로 다시 나오므로 아이템이 붙은 칸 번호도 그대로 쓸 수 있다
         currentItem = itemFromHold;
-        currentItemIndices = itemIndicesFromHold;
+        currentItemIndices = currentItem == null ? List.of() : itemIndicesFromHold;
         itemFromHold = null;
         itemIndicesFromHold = List.of();
     }
@@ -316,6 +353,12 @@ public class ItemGameManager extends GameManager {
         return base;
     }
 
+    private void clearActiveItemState() {
+        currentItem = null;
+        currentItemIndices = List.of();
+        weightCrushing = false;
+    }
+
     @Override
     public void finishLineClear() {
         if (!isClearing()) {
@@ -328,20 +371,35 @@ public class ItemGameManager extends GameManager {
                 return;
             }
             Block resume = suspendedCurrentAfterClear;
+            Item resumeItem = suspendedCurrentItem;
+            List<Integer> resumeIndices = suspendedCurrentItemIndices;
+            boolean resumeWeightCrushing = suspendedWeightCrushing;
             suspendedCurrentAfterClear = null;
+            suspendedCurrentItem = null;
+            suspendedCurrentItemIndices = List.of();
+            suspendedWeightCrushing = false;
             if (board.canPlace(resume)) {
                 current = resume;
+                currentItem = resumeItem;
+                currentItemIndices = resumeItem == null ? List.of() : resumeIndices;
+                weightCrushing = resumeItem == Item.W && resumeWeightCrushing;
             } else {
                 addGarbageThenSpawn();
+                if (current == null) {
+                    clearActiveItemState();
+                }
             }
             return;
         }
         super.finishLineClear();
+        if (current == null) {
+            clearActiveItemState();
+        }
     }
 
     @Override
     protected boolean handlePostLineClear() {
-        List<Cell> filledWater = resolveBoardChemistry();
+        List<Cell> filledWater = resolveBoardChemistry(System.currentTimeMillis(), Set.of());
         List<Integer> full = board.fullRows();
         if (full.isEmpty()) {
             return false;
@@ -352,6 +410,7 @@ public class ItemGameManager extends GameManager {
         score.addLineClear(full.size());
         clearingRows = full;
         current = null;
+        clearActiveItemState();
         return true;
     }
 
@@ -359,17 +418,13 @@ public class ItemGameManager extends GameManager {
      * 줄 삭제 후 위 블록이 내려오거나 메테오 비산이 착지한 뒤 보드 위에서 새로 완성된 H2O / H2 반응을 처리한다.
      * 반응으로 채워진 물 셀 목록을 반환한다.
      */
-    private List<Cell> resolveBoardChemistry() {
-        return resolveBoardChemistry(System.currentTimeMillis());
-    }
-
-    private List<Cell> resolveBoardChemistry(long nowMs) {
+    private List<Cell> resolveBoardChemistry(long nowMs, Set<Cell> forbiddenWaterCells) {
         List<Cell> filledWater = new ArrayList<>();
         // 1) H2O(물) 반응을 먼저 검사: 8방향 인접으로 이어진 O + H 2개면 폭발 대신 물 생성
         for (int r = 0; r < board.height(); r++) {
             for (int c = 0; c < board.width(); c++) {
                 if (board.getItem(r, c) == Item.O) {
-                    filledWater.addAll(tryReactOxygen(new Cell(r, c), nowMs));
+                    filledWater.addAll(tryReactOxygen(new Cell(r, c), nowMs, forbiddenWaterCells));
                 }
             }
         }
@@ -404,7 +459,8 @@ public class ItemGameManager extends GameManager {
         if (isClearing()) {
             return;
         }
-        List<Cell> filledWater = resolveBoardChemistry(nowMs);
+        Set<Cell> activeCells = current != null ? Set.copyOf(current.cells()) : Set.of();
+        List<Cell> filledWater = resolveBoardChemistry(nowMs, activeCells);
         List<Integer> full = board.fullRows();
         if (!full.isEmpty()) {
             startAttackRecord(filledWater);
@@ -412,8 +468,12 @@ public class ItemGameManager extends GameManager {
             sendAttack();
             score.addLineClear(full.size());
             suspendedCurrentAfterClear = current;
+            suspendedCurrentItem = currentItem;
+            suspendedCurrentItemIndices = currentItemIndices;
+            suspendedWeightCrushing = weightCrushing;
             clearingRows = full;
             current = null;
+            clearActiveItemState();
         }
     }
 
@@ -440,26 +500,33 @@ public class ItemGameManager extends GameManager {
             score.addLock(full.size(), TSpin.NONE, false);
             if (full.isEmpty()) {
                 addGarbageThenSpawn();
+                if (current == null) {
+                    clearActiveItemState();
+                }
             } else {
                 clearingRows = full;
                 current = null;
+                clearActiveItemState();
             }
             return;
         }
-        if (currentItem != null) {
-            inject(current, currentItem);
-        }
         super.lockAndSpawn();
+        if (current == null) {
+            clearActiveItemState();
+        }
     }
 
     @Override
     protected List<Integer> extraRowsToClear(Block locked) {
-        if (currentItem != Item.L) {
+        if (currentItem != Item.L || locked == null) {
             return List.of(); // L 아이템이 아니면 추가로 지울 줄 없음 (빈 리스트 반환)
         }
         List<Integer> rows = new ArrayList<>();
         for (Cell cell : getItemCells(locked)) {
-            if (!rows.contains(cell.row())) {
+            if (board.isInside(cell)
+                    && board.get(cell.row(), cell.col()) != null
+                    && board.getItem(cell.row(), cell.col()) == Item.L
+                    && !rows.contains(cell.row())) {
                 rows.add(cell.row());
             }
         }
@@ -468,9 +535,12 @@ public class ItemGameManager extends GameManager {
 
     @Override
     protected void onBlockLocked(Block locked) {
-        // Item.W는 stepWeightDown()으로 바닥까지 밀어낸 뒤,
-        // lockAndSpawn()의 inject + board.lock(current)로 6칸 무게추 모양과 W 표시가 바닥에 그대로 남는다.
+        // board.lock(current)로 빈 칸 메타데이터를 정리하고 블럭을 고정한 직후에만 아이템을 주입한다.
+        // Item.W는 stepWeightDown()으로 바닥까지 밀어낸 뒤 6칸 무게추 모양과 W 표시가 바닥에 그대로 남는다.
         // Item.M은 lockAndSpawn()에서 board.lock 없이 전용 충돌 경로로 처리된다.
+        if (currentItem != null) {
+            inject(locked, currentItem);
+        }
         if (currentItem == Item.H) {
             handleHydrogenLocked(locked);
         } else if (currentItem == Item.O || currentItem == Item.H2O) {
@@ -485,6 +555,7 @@ public class ItemGameManager extends GameManager {
 
         // 1) H가 1개든 2개 이상이든 주변(최대 2칸 8방향 연결)의 기존 O와 이어져 물(H2O)이 완성되면 물 우선 발동
         Set<Cell> checkedO = new HashSet<>();
+        List<Cell> filledWater = new ArrayList<>();
         for (Cell hCell : newHCells) {
             for (int r = hCell.row() - 2; r <= hCell.row() + 2; r++) {
                 for (int c = hCell.col() - 2; c <= hCell.col() + 2; c++) {
@@ -492,11 +563,12 @@ public class ItemGameManager extends GameManager {
                     if (board.isInside(candidate)
                             && board.getItem(r, c) == Item.O
                             && checkedO.add(candidate)) {
-                        tryReactOxygen(candidate);
+                        filledWater.addAll(tryReactOxygen(candidate));
                     }
                 }
             }
         }
+        addAttackExcludedCells(filledWater);
 
         // 물 반응에 소모되지 않고 남아있는 새 H 셀만 추린다
         List<Cell> remainingNewH = new ArrayList<>();
@@ -565,18 +637,20 @@ public class ItemGameManager extends GameManager {
     // ----- 4. 산소(O) 및 물(H2O) 처리 (물 차오름) -----
 
     private void handleOxygenLocked(Block locked) {
+        List<Cell> filledWater = new ArrayList<>();
         for (Cell oCell : getItemCells(locked)) {
             if (board.isInside(oCell) && board.getItem(oCell.row(), oCell.col()) == Item.O) {
-                tryReactOxygen(oCell);
+                filledWater.addAll(tryReactOxygen(oCell));
             }
         }
+        addAttackExcludedCells(filledWater);
     }
 
     private List<Cell> tryReactOxygen(Cell oCell) {
-        return tryReactOxygen(oCell, System.currentTimeMillis());
+        return tryReactOxygen(oCell, System.currentTimeMillis(), Set.of());
     }
 
-    private List<Cell> tryReactOxygen(Cell oCell, long nowMs) {
+    private List<Cell> tryReactOxygen(Cell oCell, long nowMs, Set<Cell> forbiddenWaterCells) {
         List<Cell> connectedHydrogens = findConnectedHydrogensForWater(oCell);
         if (connectedHydrogens.size() < 2) {
             return List.of();
@@ -587,23 +661,33 @@ public class ItemGameManager extends GameManager {
             Cell h = connectedHydrogens.get(i);
             board.setItem(h.row(), h.col(), null);
         }
-        return fillWaterDownward(oCell, nowMs);
+        return fillWaterDownward(oCell, nowMs, forbiddenWaterCells);
     }
 
     /**
      * 산소(O)를 기준으로 상하좌우·대각선(8방향) 인접으로 이어서 그릴 수 있는 수소(H) 2개를 찾는다.
      * H-O-H뿐 아니라 O-H-H(예: 3x3에서 7-5-3, 7-5-9)도 모두 인식하며,
-     * H2O 아이템 블록처럼 같은 그룹의 H가 있으면 우선 선택한다.
+     * H2O 아이템 블록처럼 같은 그룹의 H 2개가 이어져 있으면 반드시 자기 그룹을 우선 소모한다.
      */
     private List<Cell> findConnectedHydrogensForWater(Cell oCell) {
         int oGroup = board.getItemGroup(oCell.row(), oCell.col());
-        List<Cell> direct = findAdjacentHydrogens(oCell, oGroup);
+        if (oGroup > 0) {
+            List<Cell> sameGroupPair = findConnectedHydrogens(oCell, oGroup, true);
+            if (sameGroupPair.size() >= 2) {
+                return sameGroupPair;
+            }
+        }
+        return findConnectedHydrogens(oCell, oGroup, false);
+    }
+
+    private List<Cell> findConnectedHydrogens(Cell oCell, int preferredGroup, boolean requireSameGroup) {
+        List<Cell> direct = findAdjacentHydrogens(oCell, preferredGroup, requireSameGroup);
         if (direct.size() >= 2) {
             return List.of(direct.get(0), direct.get(1));
         }
         if (direct.size() == 1) {
             Cell firstH = direct.get(0);
-            for (Cell secondH : findAdjacentHydrogens(firstH, oGroup)) {
+            for (Cell secondH : findAdjacentHydrogens(firstH, preferredGroup, requireSameGroup)) {
                 if (!secondH.equals(oCell) && !secondH.equals(firstH)) {
                     return List.of(firstH, secondH);
                 }
@@ -612,7 +696,7 @@ public class ItemGameManager extends GameManager {
         return List.of();
     }
 
-    private List<Cell> findAdjacentHydrogens(Cell origin, int preferredGroup) {
+    private List<Cell> findAdjacentHydrogens(Cell origin, int preferredGroup, boolean requireSameGroup) {
         List<Cell> hydrogens = new ArrayList<>();
         for (int r = origin.row() - 1; r <= origin.row() + 1; r++) {
             for (int c = origin.col() - 1; c <= origin.col() + 1; c++) {
@@ -621,11 +705,13 @@ public class ItemGameManager extends GameManager {
                 }
                 Cell target = new Cell(r, c);
                 if (board.isInside(target) && board.getItem(r, c) == Item.H) {
-                    hydrogens.add(target);
+                    if (!requireSameGroup || board.getItemGroup(r, c) == preferredGroup) {
+                        hydrogens.add(target);
+                    }
                 }
             }
         }
-        if (preferredGroup > 0 && hydrogens.size() > 1) {
+        if (!requireSameGroup && preferredGroup > 0 && hydrogens.size() > 1) {
             hydrogens.sort((a, b) -> {
                 boolean aSame = board.getItemGroup(a.row(), a.col()) == preferredGroup;
                 boolean bSame = board.getItemGroup(b.row(), b.col()) == preferredGroup;
@@ -635,13 +721,16 @@ public class ItemGameManager extends GameManager {
         return hydrogens;
     }
 
-    private List<Cell> fillWaterDownward(Cell origin, long nowMs) {
+    private List<Cell> fillWaterDownward(Cell origin, long nowMs, Set<Cell> forbiddenCells) {
         // 보드 맨 아래 행의 빈 칸부터 위로 올라가며 최대 WATER_FILL_COUNT칸을 물로 채운다.
         List<Cell> candidates = new ArrayList<>();
         for (int r = board.height() - 1; r >= Board.BUFFER_ROWS; r--) {
             for (int c = 0; c < board.width(); c++) {
                 if (board.get(r, c) == null) {
-                    candidates.add(new Cell(r, c));
+                    Cell cell = new Cell(r, c);
+                    if (!forbiddenCells.contains(cell)) {
+                        candidates.add(cell);
+                    }
                 }
             }
         }
@@ -673,7 +762,8 @@ public class ItemGameManager extends GameManager {
 
     // ----- 5. 메테오(M) 처리 (충돌 지점 중심 5x5 파괴 + 좌우 ±3열 바깥쪽 비산 + H/O 무조건 생존 비산 + 충격파/흔들림) -----
 
-    private record ScatteredCell(Cell source, Tetromino type, Item item, int itemGroup, int pushDir) {
+    private record ScatteredCell(Cell source, Tetromino type, Item item, int itemGroup,
+                                 boolean garbage, boolean water, long waterStartMs, int pushDir) {
     }
 
     private List<Cell> handleMeteorLocked(Block locked) {
@@ -697,7 +787,8 @@ public class ItemGameManager extends GameManager {
                     if (itemOnBoard == Item.H || itemOnBoard == Item.O) {
                         int pushDir = c < impactCol ? -1 : (c > impactCol ? 1 : (random.nextBoolean() ? -1 : 1));
                         cellsToScatter.add(new ScatteredCell(
-                                target, board.get(r, c), itemOnBoard, board.getItemGroup(r, c), pushDir));
+                                target, board.get(r, c), itemOnBoard, board.getItemGroup(r, c),
+                                board.isGarbage(r, c), board.isWater(r, c), board.getWaterStartMs(r, c), pushDir));
                     }
                 }
                 board.clearCell(r, c);
@@ -716,8 +807,12 @@ public class ItemGameManager extends GameManager {
                 Item itemOnBoard = board.getItem(r, sideCol);
                 Tetromino blockType = board.get(r, sideCol);
                 int group = board.getItemGroup(r, sideCol);
+                boolean isGarbage = board.isGarbage(r, sideCol);
+                boolean isWater = board.isWater(r, sideCol);
+                long waterStart = board.getWaterStartMs(r, sideCol);
                 board.clearCell(r, sideCol);
-                cellsToScatter.add(new ScatteredCell(target, blockType, itemOnBoard, group, pushDir));
+                cellsToScatter.add(new ScatteredCell(
+                        target, blockType, itemOnBoard, group, isGarbage, isWater, waterStart, pushDir));
             }
         }
 
@@ -816,10 +911,8 @@ public class ItemGameManager extends GameManager {
             return null;
         }
         Cell dest = new Cell(landingRow, peak.col());
-        board.fillCell(landingRow, peak.col(), cell.type(), null);
-        if (cell.item() != null) {
-            board.setItem(landingRow, peak.col(), cell.item(), cell.itemGroup());
-        }
+        board.fillCellWithMeta(landingRow, peak.col(), cell.type(), cell.item(), cell.itemGroup(),
+                cell.garbage(), cell.water(), cell.waterStartMs());
         meteorFragments.add(new MeteorFragment(cell.source(), peak, dest, cell.type(), cell.item(), nowMs));
         extendItemEffect(nowMs + METEOR_SCATTER_DURATION_MS);
         return dest;

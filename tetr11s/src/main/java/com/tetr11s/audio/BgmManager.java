@@ -13,19 +13,19 @@ import javafx.scene.media.MediaPlayer;
  */
 public final class BgmManager {
 
-    private static final String BGM_RESOURCE = "/com/tetr11s/assets/sounds/Yellow Forest.mp3";
-
     private static MediaPlayer player;
+    private static BgmTrack currentTrack = BgmTrack.DEFAULT;
+    private static BgmTrack loadedTrack;
     private static double volume = SettingsStore.DEFAULT_BGM_VOLUME;
     private static boolean muted = false;
 
     private BgmManager() {
     }
 
-    /** 저장된 볼륨·음소거 설정을 불러와 BGM을 무한 반복 재생한다. */
+    /** 저장된 볼륨·음소거·트랙 설정을 불러와 BGM을 무한 반복 재생한다. */
     public static void start() {
         syncFromStore();
-        if (player != null) {
+        if (player != null && loadedTrack == currentTrack) {
             player.setVolume(volume);
             player.setMute(muted);
             if (player.getStatus() != MediaPlayer.Status.PLAYING) {
@@ -33,26 +33,10 @@ public final class BgmManager {
             }
             return;
         }
-        URL url = BgmManager.class.getResource(BGM_RESOURCE);
-        if (url == null) {
-            System.err.println("배경음악 파일을 찾을 수 없습니다: " + BGM_RESOURCE);
-            return;
-        }
-        try {
-            Media media = new Media(url.toExternalForm());
-            MediaPlayer created = new MediaPlayer(media);
-            created.setCycleCount(MediaPlayer.INDEFINITE);
-            created.setVolume(volume);
-            created.setMute(muted);
-            created.setOnError(() -> System.err.println("배경음악 재생 오류: " + created.getError()));
-            player = created;
-            player.play();
-        } catch (RuntimeException e) {
-            System.err.println("배경음악을 초기화할 수 없습니다: " + e.getMessage());
-        }
+        playTrack(currentTrack);
     }
 
-    /** 드래그 중 즉시 소리 크기만 반영한다 (디스크 저장은 commitVolume으로 분리). */
+    /** 드래그 중 즉시 소리 크기만 반영한다 (디스크 저장은 setVolume으로 분리). */
     public static void previewVolume(double value) {
         volume = clamp(value);
         if (player != null) {
@@ -75,13 +59,30 @@ public final class BgmManager {
         SettingsStore.saveBgmMuted(muted);
     }
 
-    /** 설정 파일에서 현재 볼륨·음소거 값을 다시 읽어 재생 중인 플레이어에 즉시 반영한다. */
+    /** 배경음악 트랙을 변경하고 설정 파일에 저장한다. 재생 중이면 즉시 새 곡으로 전환한다. */
+    public static void setTrack(BgmTrack track) {
+        BgmTrack target = track == null ? BgmTrack.DEFAULT : track;
+        boolean changed = (target != currentTrack);
+        currentTrack = target;
+        SettingsStore.saveBgmTrack(currentTrack);
+        if (player != null && (changed || loadedTrack != currentTrack)) {
+            playTrack(currentTrack);
+        }
+    }
+
+    /** 설정 파일에서 현재 볼륨·음소거·트랙 값을 다시 읽어 재생 중인 플레이어에 즉시 반영한다. */
     public static void syncFromStore() {
         volume = SettingsStore.loadBgmVolume();
         muted = SettingsStore.loadBgmMuted();
+        BgmTrack storedTrack = SettingsStore.loadBgmTrack();
+        currentTrack = storedTrack;
         if (player != null) {
-            player.setVolume(volume);
-            player.setMute(muted);
+            if (loadedTrack != currentTrack) {
+                playTrack(currentTrack);
+            } else {
+                player.setVolume(volume);
+                player.setMute(muted);
+            }
         }
     }
 
@@ -93,6 +94,10 @@ public final class BgmManager {
         return muted;
     }
 
+    public static BgmTrack getTrack() {
+        return currentTrack;
+    }
+
     /** 프로그램 종료 시 BGM 재생을 멈추고 리소스를 해제한다. */
     public static void stop() {
         if (player != null) {
@@ -102,6 +107,29 @@ public final class BgmManager {
             } catch (RuntimeException ignored) {
             }
             player = null;
+        }
+        loadedTrack = null;
+    }
+
+    private static void playTrack(BgmTrack track) {
+        stop();
+        URL url = BgmManager.class.getResource(track.resourcePath());
+        if (url == null) {
+            System.err.println("배경음악 파일을 찾을 수 없습니다: " + track.resourcePath());
+            return;
+        }
+        try {
+            Media media = new Media(url.toExternalForm());
+            MediaPlayer created = new MediaPlayer(media);
+            created.setCycleCount(MediaPlayer.INDEFINITE);
+            created.setVolume(volume);
+            created.setMute(muted);
+            created.setOnError(() -> System.err.println("배경음악 재생 오류: " + created.getError()));
+            player = created;
+            loadedTrack = track;
+            player.play();
+        } catch (RuntimeException e) {
+            System.err.println("배경음악을 초기화할 수 없습니다: " + e.getMessage());
         }
     }
 
