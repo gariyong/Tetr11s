@@ -9,7 +9,9 @@ import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.battle.BattleResult;
 import com.tetr11s.game.controller.BattleKeyBindings;
+import com.tetr11s.game.controller.GameAction;
 import com.tetr11s.settings.DefaultPalette;
+import com.tetr11s.settings.KeyBindings;
 import com.tetr11s.ui.SpinningFurBoxView;
 import com.tetr11s.ui.UiSkin;
 
@@ -17,6 +19,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -71,30 +74,35 @@ public class BattleView extends StackPane {
     private final VBox resultMenuBox;
     private final List<Label> resultMenuItems;
     private final Label actionHintLabel;
+    private final KeyHints hints;
     private List<Runnable> resultMenuActions = List.of();
     private int selectedResultIndex;
     private boolean paused;
 
     public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings) {
-        this(battle, palette, bindings, null);
+        this(battle, palette, bindings, null, null);
     }
 
     /**
      * @param aiLevel AI 대전이면 AI 난이도, 2인 대전이면 null.
-     *                AI 대전에서는 플레이어 2를 "AI"로 표시하고, 플레이어 1 안내에 두 키 묶음을 함께 보여 주며,
-     *                상단 바에 AI 난이도를 보여 준다
+     * @param playerKeys AI 대전이면 사람이 쓰는 싱글 모드 키, 2인 대전이면 null              
      */
-    public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings, Difficulty aiLevel) {
+    public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings, Difficulty aiLevel, KeyBindings playerKeys) {
+        if ((aiLevel == null) != (playerKeys == null)) {
+            throw new IllegalArgumentException("AI 대전에는 aiLevel과 playerKeys가 둘 다 필요함");
+        }
+        
         this.battle = Objects.requireNonNull(battle, "battle");
         Objects.requireNonNull(palette, "palette");
         Objects.requireNonNull(bindings, "bindings");
         this.vsAi = aiLevel != null;
+        this.hints = vsAi ? KeyHints.solo(playerKeys) : KeyHints.LOCAL;
 
         this.p1Name = vsAi ? "PLAYER" : "PLAYER 1";
         this.p2Name = vsAi ? "AI" : "PLAYER 2";
         this.p1Short = vsAi ? "PLAYER" : "P1";
         this.p2Short = vsAi ? "AI" : "P2";
-        String p1Help = vsAi ? bindings.helpTextForBoth() : bindings.helpTextFor(1);
+        String p1Help = vsAi ? soloHelpText(playerKeys) : bindings.helpTextFor(1);   // ← helpTextForBoth() 대신
         String p2Help = vsAi ? buildAiHelpText(aiLevel) : bindings.helpTextFor(2);
 
         this.p1View = new BattlePlayerView(
@@ -116,7 +124,7 @@ public class BattleView extends StackPane {
         timerLabel.setFont(Font.font("Monospaced", FontWeight.BOLD, 24));
         timerLabel.setTextFill(Color.WHITE);
 
-        Label exitHint = new Label("ESC : 일시정지");
+        Label exitHint = new Label(hints.pause());
         exitHint.setFont(UiSkin.terminalFont(13, false));
         exitHint.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
@@ -188,7 +196,7 @@ public class BattleView extends StackPane {
         resultMenuBox.setManaged(false);
         setResultMenuSelection(0);
 
-        this.actionHintLabel = new Label("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
+        this.actionHintLabel = new Label(hints.result());
         actionHintLabel.setFont(UiSkin.terminalFont(14, false));
         actionHintLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
@@ -287,7 +295,7 @@ public class BattleView extends StackPane {
         resultDetailLabel.setText(vsAi ? "AI 대전이 일시정지되었습니다" : "대전이 일시정지되었습니다");
         resultMenuBox.setVisible(false);
         resultMenuBox.setManaged(false);
-        actionHintLabel.setText("Enter / P : 계속하기     |     Esc : 시작 메뉴로 나가기");
+        actionHintLabel.setText(hints.paused());
         resultOverlay.setMouseTransparent(true);
         resultOverlay.setVisible(true);
     }
@@ -311,7 +319,7 @@ public class BattleView extends StackPane {
                 p1Short, battle.getPlayer1().getScore(), p2Short, battle.getPlayer2().getScore()));
         resultMenuBox.setVisible(true);
         resultMenuBox.setManaged(true);
-        actionHintLabel.setText("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
+        actionHintLabel.setText(hints.result());
         resultOverlay.setMouseTransparent(false);
         resultOverlay.setVisible(true);
     }
@@ -326,6 +334,38 @@ public class BattleView extends StackPane {
         long minutes = totalSeconds / 60;
         long seconds = totalSeconds % 60;
         return String.format("%02d:%02d", minutes, seconds);
+    }
+
+    // AI 대전 플레이어 쪽 안내: 싱글 모드 키 (2인 대전 안내와 같은 모양)
+    private static String soloHelpText(KeyBindings keys) {
+        return String.join("\n",
+                keyName(keys, GameAction.MOVE_LEFT) + " / " + keyName(keys, GameAction.MOVE_RIGHT) + " : 이동",
+                keyName(keys, GameAction.SOFT_DROP) + " : 아래로",
+                keyName(keys, GameAction.ROTATE_CW) + " : 회전",
+                keyName(keys, GameAction.HARD_DROP) + " : 하드드롭",
+                keyName(keys, GameAction.HOLD) + " : 홀드");
+    }
+
+    // 동작에 묶인 키의 이름 (예: Left, Space, C). 묶인 키가 없으면 "-"
+    private static String keyName(KeyBindings keys, GameAction action) {
+        KeyCode code = keys.keyFor(action);
+        return code == null ? "-" : code.getName();
+    }
+
+    private record KeyHints(String pause, String paused, String result) {
+        static final KeyHints LOCAL = new KeyHints(          // 2인 대전: 예전 글자 그대로
+                "ESC : 일시정지",
+                "Enter / P : 계속하기     |     Esc : 시작 메뉴로 나가기",
+                "↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
+
+        static KeyHints solo(KeyBindings keys) {              // AI 대전: 싱글 일시정지·종료 키
+            String pause = keyName(keys, GameAction.PAUSE);
+            String quit = keyName(keys, GameAction.QUIT);
+            return new KeyHints(
+                    pause + " / " + quit + " : 일시정지",
+                    pause + " : 계속하기     |     " + quit + " : 시작 메뉴로 나가기",
+                    "↑↓ 선택     |     Enter 확인     |     " + quit + " 시작 메뉴");
+        }
     }
 
     private static String buildAiHelpText(Difficulty aiLevel) {

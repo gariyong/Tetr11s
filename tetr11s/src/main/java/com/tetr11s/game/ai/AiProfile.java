@@ -31,9 +31,9 @@ public record AiProfile(long actionIntervalMs, double mistakeRate, boolean useHo
     public static AiProfile forDifficulty(Difficulty difficulty) {
         Objects.requireNonNull(difficulty, "difficulty");
         return switch (difficulty) {
-            case EASY -> new AiProfile(300L, 0.25, false, false);
-            case NORMAL -> new AiProfile(250L, 0.18, true, false);
-            case HARD -> new AiProfile(200L, 0.12, true, true);
+            case EASY -> new AiProfile(320L, 0.25, false, false);
+            case NORMAL -> new AiProfile(270L, 0.18, true, false);
+            case HARD -> new AiProfile(200L, 0.00, true, true);
         };
     }
 

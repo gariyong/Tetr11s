@@ -121,20 +121,6 @@ public class BattleKeyBindings {
                 keyName(player, GameAction.HOLD) + " : 홀드");
     }
 
-    /** AI 대전 안내 문구: 두 키 묶음 모두 플레이어를 움직이므로 같이 보여 준다 (예: "A·Left / D·Right : 이동") */
-    public String helpTextForBoth() {
-        return String.join("\n",
-                bothKeyNames(GameAction.MOVE_LEFT) + " / " + bothKeyNames(GameAction.MOVE_RIGHT) + " : 이동",
-                bothKeyNames(GameAction.SOFT_DROP) + " : 아래로",
-                bothKeyNames(GameAction.ROTATE_CW) + " : 회전",
-                bothKeyNames(GameAction.HARD_DROP) + " : 하드드롭",
-                bothKeyNames(GameAction.HOLD) + " : 홀드");
-    }
-
-    private String bothKeyNames(GameAction action) {
-        return keyName(1, action) + "·" + keyName(2, action);
-    }
-
     private void loadActive() {
         Properties properties = SettingsStore.load();
         for (int player : new int[] {1, 2}) {

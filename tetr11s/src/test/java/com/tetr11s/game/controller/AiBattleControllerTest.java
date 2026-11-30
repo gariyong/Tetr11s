@@ -1,19 +1,18 @@
 package com.tetr11s.game.controller;
 
+import org.junit.jupiter.api.AfterEach;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+import com.tetr11s.fx.FxTestBase;
 import static com.tetr11s.fx.FxTestSupport.callFx;
 import static com.tetr11s.fx.FxTestSupport.hasText;
 import static com.tetr11s.fx.FxTestSupport.keyPressed;
 import static com.tetr11s.fx.FxTestSupport.keyReleased;
 import static com.tetr11s.fx.FxTestSupport.runFx;
 import static com.tetr11s.fx.FxTestSupport.waitUntil;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
-
-import com.tetr11s.fx.FxTestBase;
 import com.tetr11s.game.Board;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.GameManager;
@@ -24,6 +23,7 @@ import com.tetr11s.game.battle.BattleResult;
 import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.game.view.BattleView;
 import com.tetr11s.settings.DefaultPalette;
+import com.tetr11s.settings.KeyBindings;
 
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
@@ -46,6 +46,7 @@ class AiBattleControllerTest extends FxTestBase {
     private GameManager p1;
     private GameManager p2;
     private BattleManager battle;
+    private KeyBindings playerKeys;
 
     @AfterEach
     void stopBattle() {
@@ -65,9 +66,9 @@ class AiBattleControllerTest extends FxTestBase {
         battle = new BattleManager(BattleMode.NORMAL, p1, p2, 120_000);
         runFx(() -> {
             BattleKeyBindings bindings = new BattleKeyBindings();
-            view = new BattleView(battle, new DefaultPalette(), bindings, Difficulty.HARD);
+            view = new BattleView(battle, new DefaultPalette(), bindings, Difficulty.HARD, playerKeys);
             controller = new BattleController(battle, view, bindings,
-                    () -> exits++, () -> { }, () -> { }, bot);
+                    () -> exits++, () -> { }, () -> { }, bot, playerKeys);
             stage = new Stage();
             stage.setScene(new Scene(view));
             stage.show();
