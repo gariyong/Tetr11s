@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import com.tetr11s.app.controller.MenuScreenController;
 import com.tetr11s.app.controller.NameInputController;
@@ -18,6 +19,7 @@ import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.GameManager;
 import com.tetr11s.game.GameScreen;
 import com.tetr11s.game.ItemGameManager;
+import com.tetr11s.game.ai.AiProfile;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.controller.BattleController;
@@ -235,6 +237,15 @@ public class ScreenManager {
 
     /** 로컬 2인 대전 모드 선택 화면 (일반 / 아이템 / 시간제한 / 돌아가기) */
     public void showBattleModeMenu() throws IOException {
+        showBattleModeMenu(false);
+    }
+
+    /** AI 대전 모드 선택 화면 (일반 / 아이템 / 시간제한 / 돌아가기) */
+    public void showAiBattleModeMenu() throws IOException {
+        showBattleModeMenu(true);
+    }
+
+    private void showBattleModeMenu(boolean vsAi) throws IOException {
         stopCurrentGame();
 
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/tetr11s/fxml/menu_screen.fxml"));
@@ -243,14 +254,37 @@ public class ScreenManager {
         List<MenuScreenController.Item> items = new ArrayList<>();
         for (BattleMode mode : BattleMode.values()) {
             items.add(new MenuScreenController.Item(mode.displayName() + " 대전", mode.description(),
-                    () -> showBattle(mode)));
+                    vsAi ? () -> showAiLevelMenu(mode) : () -> showBattle(mode)));
         }
         items.add(new MenuScreenController.Item("돌아가기", "대전 방식 선택으로 돌아갑니다.", this::showMultimode));
 
         MenuScreenController controller = loader.getController();
-        controller.show("BATTLE", "로컬 2인 대전 모드를 선택하세요", items, this::showMultimode);
+        controller.show("BATTLE", vsAi ? "AI 대전 모드를 선택하세요" : "로컬 2인 대전 모드를 선택하세요",
+                items, this::showMultimode);
 
-        stage.setTitle("Tetr11s - 로컬 대전");
+        stage.setTitle(vsAi ? "Tetr11s - AI 대전" : "Tetr11s - 로컬 대전");
+        mountScene(root, MENU_BASE_WIDTH, MENU_BASE_HEIGHT);
+    }
+
+    /** AI 대전에서 모드를 고른 뒤 AI 난이도를 고르는 화면 (Easy / Normal / Hard / 돌아가기) */
+    public void showAiLevelMenu(BattleMode mode) throws IOException {
+        stopCurrentGame();
+
+        FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/tetr11s/fxml/menu_screen.fxml"));
+        Parent root = loader.load();
+
+        List<MenuScreenController.Item> items = new ArrayList<>();
+        for (Difficulty level : Difficulty.values()) {
+            items.add(new MenuScreenController.Item(level.displayName(), AiProfile.descriptionFor(level),
+                    () -> showAiBattle(mode, level)));
+        }
+        items.add(new MenuScreenController.Item("돌아가기", "AI 대전 모드 선택으로 돌아갑니다.",
+                this::showAiBattleModeMenu));
+
+        MenuScreenController controller = loader.getController();
+        controller.show("AI", mode.displayName() + " 대전 · AI 난이도를 선택하세요", items, this::showAiBattleModeMenu);
+
+        stage.setTitle("Tetr11s - AI 난이도");
         mountScene(root, MENU_BASE_WIDTH, MENU_BASE_HEIGHT);
     }
 
@@ -259,12 +293,26 @@ public class ScreenManager {
      * 대전 종료 시 스코어보드에 기록하지 않고 바로 시작 메뉴로 돌아간다.
      */
     public void showBattle(BattleMode mode) {
+        startBattle(mode, null);
+    }
+
+    /**
+     * 선택한 모드로 AI 대전을 시작한다. 플레이어 2를 AI가 조작한다.
+     * 게임 속도는 설정의 난이도를, AI 세기는 aiLevel을 따른다.
+     */
+    public void showAiBattle(BattleMode mode, Difficulty aiLevel) {
+        startBattle(mode, Objects.requireNonNull(aiLevel, "aiLevel"));
+    }
+
+    // aiLevel이 null이면 2인 대전
+    private void startBattle(BattleMode mode, Difficulty aiLevel) {
+        boolean vsAi = aiLevel != null;
         stopCurrentGame();
 
         Difficulty difficulty = SettingsStore.loadDifficulty();
         BattleManager battle = BattleManager.create(mode, difficulty);
         BattleKeyBindings bindings = new BattleKeyBindings();
-        BattleView view = new BattleView(battle, new DefaultPalette(), bindings);
+        BattleView view = new BattleView(battle, new DefaultPalette(), bindings, aiLevel);
 
         BattleController controller = new BattleController(
                 battle,
@@ -277,8 +325,9 @@ public class ScreenManager {
                         throw new RuntimeException("시작 메뉴를 열 수 없습니다.", e);
                     }
                 },
-                () -> showBattle(mode),
-                Platform::exit);
+                () -> startBattle(mode, aiLevel),
+                Platform::exit,
+                vsAi ? AiProfile.forDifficulty(aiLevel) : null);
 
         BattleScreen screen = new BattleScreen(controller, view);
         focusListener = (obs, wasFocused, isFocused) -> {
@@ -289,7 +338,7 @@ public class ScreenManager {
         stage.focusedProperty().addListener(focusListener);
 
         currentScreen = screen;
-        stage.setTitle("Tetr11s - 대전 (" + mode.displayName() + ")");
+        stage.setTitle((vsAi ? "Tetr11s - AI 대전 (" : "Tetr11s - 대전 (") + mode.displayName() + ")");
 
         Scene battleScene = mountScene(screen.view(), BattleView.BASE_WIDTH, BattleView.BASE_HEIGHT);
         screen.attachToScene(battleScene);
@@ -306,6 +355,8 @@ public class ScreenManager {
         controller.show( "BATTLE", "대전 방식을 선택하세요", List.of(
             new MenuScreenController.Item("로컬 대전", "한 PC에서 두 명이 키보드를 나눠 대전합니다.",
                 this::showBattleModeMenu),
+            new MenuScreenController.Item("AI 대전", "AI와 대전합니다. 모드를 고른 뒤 AI 난이도를 고릅니다.",
+                this::showAiBattleModeMenu),
             new MenuScreenController.Item("P2P 대전", "두 PC를 네트워크로 연결해 대전합니다.",
                 this::showP2PMenu),
             new MenuScreenController.Item("돌아가기", "시작 메뉴로 돌아갑니다.",
