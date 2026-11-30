@@ -316,7 +316,8 @@ public class ScreenManager {
         Difficulty difficulty = SettingsStore.loadDifficulty();
         BattleManager battle = BattleManager.create(mode, difficulty);
         BattleKeyBindings bindings = new BattleKeyBindings();
-        BattleView view = new BattleView(battle, new DefaultPalette(), bindings, aiLevel);
+        KeyBindings playerKeys = vsAi ? new KeyBindings() : null;
+        BattleView view = new BattleView(battle, new DefaultPalette(), bindings, aiLevel, playerKeys);
 
         BattleController controller = new BattleController(
                 battle,
@@ -331,7 +332,7 @@ public class ScreenManager {
                 },
                 () -> startBattle(mode, aiLevel),
                 Platform::exit,
-                vsAi ? AiProfile.forDifficulty(aiLevel) : null);
+                vsAi ? AiProfile.forDifficulty(aiLevel) : null, playerKeys);
 
         BattleScreen screen = new BattleScreen(controller, view);
         focusListener = (obs, wasFocused, isFocused) -> {

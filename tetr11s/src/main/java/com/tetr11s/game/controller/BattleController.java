@@ -1,12 +1,14 @@
 package com.tetr11s.game.controller;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import com.tetr11s.game.ai.AiDriver;
 import com.tetr11s.game.ai.AiProfile;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.view.BattleView;
+import com.tetr11s.settings.KeyBindings;
 
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -29,6 +31,7 @@ public class BattleController {
     private final BattleManager battle;
     private final BattleView view;
     private final BattleKeyBindings bindings;
+    private final KeyBindings playerKeys;
     private final Runnable onExit;
     private final Runnable onRestart;
     private final Runnable onQuitApp;
@@ -50,11 +53,19 @@ public class BattleController {
 
     public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
                             Runnable onExit, Runnable onRestart, Runnable onQuitApp) {
-        this(battle, view, bindings, onExit, onRestart, onQuitApp, null);
+        this(battle, view, bindings, onExit, onRestart, onQuitApp, null, null);
     }
 
+    /**
+     * @param botProfile AI 대전이면 봇의 세기, 2인 대전이면 null
+     * @param playerKeys AI 대전이면 사람이 쓰는 싱글 모드 키, 2인 대전이면 null
+     */
     public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
-                            Runnable onExit, Runnable onRestart, Runnable onQuitApp, AiProfile botProfile) {
+                            Runnable onExit, Runnable onRestart, Runnable onQuitApp, AiProfile botProfile, KeyBindings playerKeys) {
+        if ((botProfile == null) != (playerKeys == null)) {
+            throw new IllegalArgumentException("AI 대전에는 botProfile과 playerKeys가 둘 다 필요함");
+        }
+        
         this.battle = Objects.requireNonNull(battle, "battle");
         this.view = Objects.requireNonNull(view, "view");
         this.bindings = Objects.requireNonNull(bindings, "bindings");
@@ -67,6 +78,7 @@ public class BattleController {
         this.player1 = new PlayerRunner(battle.getPlayer1());
         this.player2 = new PlayerRunner(battle.getPlayer2());
         this.bot = botProfile == null ? null : new AiDriver(player2, botProfile);
+        this.playerKeys = playerKeys;
 
         this.gameLoop = new AnimationTimer() {
             @Override
@@ -115,8 +127,8 @@ public class BattleController {
                 case UP -> view.moveResultMenuSelection(-1);
                 case DOWN -> view.moveResultMenuSelection(1);
                 case ENTER -> view.activateSelectedResultAction();
-                case ESCAPE -> onExit.run();
                 default -> {
+                    if(isQuitKey(code)) onExit.run();
                 }
             }
             return;
@@ -125,24 +137,24 @@ public class BattleController {
         // 2. 일시정지 상태: ESC 한 번 더 → 시작 메뉴로 종료, ENTER 또는 P → 계속하기
         if (paused) {
             event.consume();
-            if (code == KeyCode.ESCAPE) {
+            if (isQuitKey(code)) {
                 onExit.run();
-            } else if (code == KeyCode.ENTER || code == KeyCode.P) {
+            } else if (isResumeKey(code)) {
                 resumeBattle();
             }
             return;
         }
 
         // 3. 진행 중: ESC → 일시정지 (싱글 모드와 동일한 2단계 종료 흐름)
-        if (code == KeyCode.ESCAPE) {
+        if (isPauseKey(code)) {
             event.consume();
             pauseBattle();
             return;
         }
 
-        bindings.inputFor(code).ifPresent(input -> {
+        inputFor(code).ifPresent(input -> {
             event.consume();
-            PlayerRunner runner = runnerFor(playerFor(input));
+            PlayerRunner runner = runnerFor(input.player());
             long now = nowMillis();
             if (runner.onPress(input.action(), now)) {
                 battle.update(0);
@@ -155,8 +167,8 @@ public class BattleController {
     }
 
     public void onKeyReleased(KeyEvent event) {
-        bindings.inputFor(event.getCode()).ifPresent(input ->
-                runnerFor(playerFor(input)).onRelease(input.action(), nowMillis()));
+        inputFor(event.getCode()).ifPresent(input ->
+                runnerFor(input.player()).onRelease(input.action(), nowMillis()));
     }
 
     /** 창 포커스를 잃으면 키를 뗀 신호가 오지 않으므로 양쪽 플레이어 키를 모두 초기화한다. */
@@ -238,7 +250,30 @@ public class BattleController {
         return System.nanoTime() / 1_000_000;
     }
 
-    private int playerFor(PlayerInput input) {
-        return bot != null ? 1 : input.player();
+    private Optional<PlayerInput> inputFor(KeyCode code) {
+        if (playerKeys == null) {
+            return bindings.inputFor(code);
+        }
+        GameAction action = playerKeys.actionFor(code);
+        if (action == null || action == GameAction.PAUSE || action == GameAction.QUIT) {
+            return Optional.empty();
+        }
+        return Optional.of(new PlayerInput(1, action));
+    }
+
+    private boolean isPauseKey(KeyCode code) {    // 진행 중: 일시정지 키 또는 종료 키 → 일시정지
+        if (playerKeys == null) return code == KeyCode.ESCAPE;
+        GameAction action = playerKeys.actionFor(code);
+        return action == GameAction.PAUSE || action == GameAction.QUIT;
+    }
+
+    private boolean isResumeKey(KeyCode code) {   // 일시정지 중: 일시정지 키 → 계속하기
+        if (playerKeys == null) return code == KeyCode.ENTER || code == KeyCode.P;
+        return playerKeys.actionFor(code) == GameAction.PAUSE;
+    }
+
+    private boolean isQuitKey(KeyCode code) {     // 일시정지·결과: 종료 키 → 시작 메뉴
+        if (playerKeys == null) return code == KeyCode.ESCAPE;
+        return playerKeys.actionFor(code) == GameAction.QUIT;
     }
 }

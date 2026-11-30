@@ -39,7 +39,7 @@ public final class AiPlanner {
      */
     public record Weights(double height, double lines, double holes, double bumpiness) {
 
-        public static final Weights DEFAULT = new Weights(-0.510066, 0.760666, -0.35663, -0.184483);
+        public static final Weights DEFAULT = new Weights(-0.210066, 1.560666, -0.35663, -0.184483);
 
         double score(AiGrid grid, int linesCleared) {
             return height * grid.aggregateHeight()

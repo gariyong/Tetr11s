@@ -1,18 +1,17 @@
 package com.tetr11s.ui;
 
-import static com.tetr11s.fx.FxTestSupport.callFx;
-import static com.tetr11s.fx.FxTestSupport.hasText;
-import static com.tetr11s.fx.FxTestSupport.runFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.Test;
 
 import com.tetr11s.fx.FxTestBase;
+import static com.tetr11s.fx.FxTestSupport.callFx;
+import static com.tetr11s.fx.FxTestSupport.hasText;
+import static com.tetr11s.fx.FxTestSupport.runFx;
 import com.tetr11s.game.Board;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.GameManager;
@@ -23,6 +22,7 @@ import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.game.view.BattlePlayerView;
 import com.tetr11s.game.view.BattleView;
 import com.tetr11s.settings.DefaultPalette;
+import com.tetr11s.settings.KeyBindings;
 
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
@@ -107,7 +107,7 @@ class UiSkinAndPropsTest extends FxTestBase {
         battle.start();
 
         BattleView aiBattleView = callFx(() ->
-                new BattleView(battle, new DefaultPalette(), new BattleKeyBindings(), Difficulty.HARD));
+                new BattleView(battle, new DefaultPalette(), new BattleKeyBindings(), Difficulty.HARD, new KeyBindings()));
 
         assertTrue(aiBattleView.player1View().pcMonkeyProp().isMonkeyVisible());
         assertFalse(aiBattleView.player2View().pcMonkeyProp().isMonkeyVisible());
