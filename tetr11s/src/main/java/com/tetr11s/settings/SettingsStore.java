@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Properties;
 
+import com.tetr11s.audio.BgmTrack;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.controller.GameAction;
 import com.tetr11s.game.tetromino.Tetromino;
@@ -29,6 +30,7 @@ public final class SettingsStore {
     private static final String ITEM_BUG_MODE_KEY = "active.item.bugMode";
     private static final String BGM_VOLUME_KEY = "active.bgm.volume";
     private static final String BGM_MUTED_KEY = "active.bgm.muted";
+    private static final String BGM_TRACK_KEY = "active.bgm.track";
 
     public static final double DEFAULT_BGM_VOLUME = 0.7;
 
@@ -214,6 +216,17 @@ public final class SettingsStore {
     public static void saveBgmMuted(boolean muted) {
         Properties properties = load();
         properties.setProperty(BGM_MUTED_KEY, Boolean.toString(muted));
+        save(properties);
+    }
+
+    public static BgmTrack loadBgmTrack() {
+        return BgmTrack.fromSaved(load().getProperty(BGM_TRACK_KEY));
+    }
+
+    public static void saveBgmTrack(BgmTrack track) {
+        BgmTrack target = track == null ? BgmTrack.DEFAULT : track;
+        Properties properties = load();
+        properties.setProperty(BGM_TRACK_KEY, target.name());
         save(properties);
     }
 

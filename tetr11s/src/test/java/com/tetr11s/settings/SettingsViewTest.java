@@ -18,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.tetr11s.audio.BgmTrack;
 import com.tetr11s.fx.FxTestBase;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.controller.BattleKeyBindings;
@@ -272,6 +273,31 @@ class SettingsViewTest extends FxTestBase {
     }
 
     @Test
+    void 배경음악은_기본값이_TETRIS이고_기타_탭에서_YELLOW_FOREST로_바꿀_수_있다() {
+        enterTab(3);                          // 기타 탭, 첫 줄: 음량 슬라이더
+        assertEquals(BgmTrack.TETRIS, SettingsStore.loadBgmTrack());
+        assertNotNull(button("[TETRIS]"), "기본 선택 음악은 [TETRIS]여야 한다");
+        assertNotNull(button("YELLOW FOREST"));
+
+        key(KeyCode.DOWN);                    // 두 번째 줄: 음악 선택 (TETRIS * YELLOW FOREST)
+        key(KeyCode.RIGHT);                   // YELLOW FOREST
+        key(KeyCode.ENTER);
+
+        assertEquals(BgmTrack.YELLOW_FOREST, SettingsStore.loadBgmTrack());
+        assertNotNull(button("[YELLOW FOREST]"));
+        assertNotNull(button("TETRIS"));
+        assertTrue(footer().contains("YELLOW FOREST"));
+    }
+
+    @Test
+    void 크레딧_음악_항목에_Patrick_de_Arteaga와_talmoer가_표시된다() {
+        key(KeyCode.UP);                      // 첫 탭에서 위로 → 마지막(크레딧) 탭
+        assertTrue(hasText(view, "----음악----"));
+        assertTrue(hasText(view, "Patrick de Arteaga"));
+        assertTrue(hasText(view, "talmoer"));
+    }
+
+    @Test
     void 기록_초기화는_확인_후_모든_기록을_지운다() {
         ScoreBoard board = new ScoreBoard();
         board.add(new ScoreEntry("기록", 500));
@@ -291,6 +317,7 @@ class SettingsViewTest extends FxTestBase {
     void 전체_초기화는_설정과_키를_기본값으로_되돌리고_창_크기도_되돌린다() {
         SettingsStore.saveDifficulty(Difficulty.HARD);
         SettingsStore.saveScale(1.25);
+        SettingsStore.saveBgmTrack(BgmTrack.YELLOW_FOREST);
         bindings.bind(GameAction.HOLD, KeyCode.Z);
 
         enterTab(3);
@@ -300,6 +327,7 @@ class SettingsViewTest extends FxTestBase {
         assertEquals(1, dialogs);
         assertEquals(Difficulty.NORMAL, SettingsStore.loadDifficulty());
         assertEquals(1.0, SettingsStore.loadScale());
+        assertEquals(BgmTrack.TETRIS, SettingsStore.loadBgmTrack());
         assertEquals(KeyCode.C, bindings.keyFor(GameAction.HOLD));
         assertEquals(List.of(1.0), scaleChanges);
     }
