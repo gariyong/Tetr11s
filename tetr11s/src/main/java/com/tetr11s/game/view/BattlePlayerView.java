@@ -57,6 +57,7 @@ public class BattlePlayerView extends HBox {
     private final VBox side;
 
     private boolean lineClearFlash;
+    private final ClearNotificationView clearNotification;   // P2P 상대 화면이면 null
 
     public BattlePlayerView(String title, Color accentColor, GameManager game,
                             DefaultPalette palette, String helpText, boolean boardOnLeft) {
@@ -72,6 +73,14 @@ public class BattlePlayerView extends HBox {
         int rows = game == null ? Board.VISIBLE_HEIGHT : game.getBoard().height() - Board.BUFFER_ROWS;
         this.boardView = new BoardView(palette, cols, rows);
         this.boardFrame = UiSkin.wrapBoardWithCrtFrame(boardView, 8.0);
+        // 내 게임이 있는 보드에만 줄 삭제 알림을 얹는다 (P2P 상대 화면은 스냅샷에 결과가 없어서 제외)
+        if (game != null) {
+            this.clearNotification = new ClearNotificationView(18);
+            clearNotification.markSeen(game.getLastClear());
+            clearNotification.attachTo(boardFrame, boardView);
+        } else {
+            this.clearNotification = null;
+        }
         this.nextView = new NextBlockView(palette);
         this.garbageView = new GarbagePreviewView();
         this.holdView = new HoldView(palette, SECTION_FONT, UiSkin.PHOSPHOR_GREEN);
@@ -204,6 +213,12 @@ public class BattlePlayerView extends HBox {
         levelValue.setText(String.valueOf(game.getLevel()));
         linesValue.setText(String.valueOf(game.getLines()));
         statusLabel.setText(game.isGameOver() ? "GAME OVER" : "");
+        clearNotification.update(game.getLastClear());
+    }
+
+    /** 보드 위 줄 삭제 알림 (P2P 상대 화면이면 null, 테스트용) */
+    public ClearNotificationView clearNotification() {
+        return clearNotification;
     }
 
     /** 받은 스냅샷으로 다시 그린다 (null: 이번 판 화면을 아직 못 받음) */

@@ -430,8 +430,10 @@ class ItemGameManagerTest {
         assertTrue(game.isClearing(), "L 줄도 반짝임 연출을 거쳐야 함");
         assertEquals(List.of(BOTTOM - 1, BOTTOM), game.getClearingRows());
 
-        // 2. 2줄 동시 삭제 보너스(300점) + 하드드롭 20점 = 320점 증가 (100+100 분리 계산이 아님!)
-        assertEquals(scoreBefore + 20 + 300, game.getScore());
+        // 2. 2줄 동시 삭제 보너스(300점) + 하드드롭 20칸 × 2점 (100+100 분리 계산이 아님!)
+        //    두 줄을 지우면 보드가 완전히 비므로 퍼펙트 클리어(2줄 1200점)도 붙는다
+        assertEquals(scoreBefore + 40 + 300 + 1200, game.getScore());
+        assertTrue(game.getLastClear().perfectClear());
 
         // 3. 대전 모드 공격 2줄 전송 확인
         assertEquals(1, sentAttacks.size());
