@@ -2,6 +2,7 @@ package com.tetr11s;
 
 import com.tetr11s.app.ScreenManager;
 import com.tetr11s.audio.BgmManager;
+import com.tetr11s.net.NetLog;
 
 import javafx.application.Application;
 import javafx.scene.image.Image;
@@ -16,6 +17,8 @@ public class TetrisApp extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
+        NetLog.start();                     // ~/.tetr11s/logs/p2p-0.log (통신 문제를 찾을 때 쓰는 기록)
+        NetLog.catchUncaughtExceptions();   // 갑자기 튕길 때 원인도 같은 기록에 남긴다
         BgmManager.start();
         addIcons(stage);
         screen = new ScreenManager(stage);
@@ -28,6 +31,8 @@ public class TetrisApp extends Application {
         if(screen != null){
             screen.shutdown();
         }
+        NetLog.info("----- Tetr11s 종료 -----");
+        NetLog.stop();
     }
 
     /** 창 제목줄·작업 표시줄 아이콘. 크기별로 넣어 두면 OS가 알맞은 것을 고른다 */

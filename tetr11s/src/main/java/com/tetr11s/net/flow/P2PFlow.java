@@ -13,6 +13,7 @@ import com.tetr11s.game.battle.GarbageLine;
 import com.tetr11s.net.Connection;
 import com.tetr11s.net.HandshakeException;
 import com.tetr11s.net.Message;
+import com.tetr11s.net.NetLog;
 import com.tetr11s.net.connect.ConnectListener;
 import com.tetr11s.net.connect.Guest;
 import com.tetr11s.net.connect.Host;
@@ -118,20 +119,24 @@ public final class P2PFlow {
         view.setOnCancel(this::backToMenu);
         view.showStatus("서버를 여는 중입니다...", false);
         findMyAddresses(view, current);
+        NetLog.info("서버 열기: 포트 " + config.port());
         host = Host.start(config.bindAddress(), config.port(), config.connection(), new ConnectListener() {
             @Override
             public void onStep(Step step, String detail) {
+                NetLog.info("서버: " + step + " " + detail);
                 view.showStatus(step.message(detail), false);
             }
 
             @Override
             public void onPeerRejected(String address, HandshakeException.Reason reason) {
+                NetLog.warn("서버: " + address + "의 접속을 확인하지 못해 끊음 (" + reason + ")", null);
                 view.showStatus(reason.rejectedMessage(address), true);
             }
 
             @Override
             public void onConnected(Connection connection) {
                 host = null;
+                NetLog.info("서버: " + connection.remoteAddress() + "와 연결됨");
                 Difficulty level = difficulty.get();
                 startSession(new HostSession(connection, level, config.session(), new Events(), fx),
                         true, "난이도 " + level.displayName());
@@ -140,6 +145,7 @@ public final class P2PFlow {
             @Override
             public void onFailed(Failure failure, Exception cause) {
                 host = null;
+                NetLog.warn("서버 열기 실패: " + failure, cause);
                 view.showStatus(failure.message(), true);
             }
         }, fx);
@@ -160,6 +166,7 @@ public final class P2PFlow {
             @Override
             public void onCancel() {
                 if (guest != null) {
+                    NetLog.info("접속 취소");
                     guest.cancel();
                     guest = null;
                     view.setConnecting(false);
@@ -187,6 +194,7 @@ public final class P2PFlow {
             guest = null;
         }
         if (session != null) {
+            NetLog.info("세션을 닫음 (내가 나감)");
             session.leave();
             session = null;
         }
@@ -228,6 +236,7 @@ public final class P2PFlow {
             for (InetAddress address : myAddresses.get()) {
                 addresses.add(address.getHostAddress() + port);
             }
+            NetLog.info("내 IP 후보: " + addresses);
             fx.execute(() -> {
                 if (generation == current) {
                     view.showAddresses(addresses);
@@ -248,15 +257,18 @@ public final class P2PFlow {
             return;
         }
         view.setConnecting(true);
+        NetLog.info("접속 시도: " + address + " (제한 시간 " + config.connectTimeoutMs() + "ms)");
         guest = Guest.start(address, config.connectTimeoutMs(), config.connection(), new ConnectListener() {
             @Override
             public void onStep(Step step, String detail) {
+                NetLog.info("접속: " + step + " " + detail);
                 view.showStatus(step.message(detail), false);
             }
 
             @Override
             public void onConnected(Connection connection) {
                 guest = null;
+                NetLog.info("접속: " + connection.remoteAddress() + "와 연결됨");
                 recent.remember(address);   // 접속에 성공한 주소만 기억한다
                 startSession(new GuestSession(connection, config.session(), new Events(), fx),
                         false, "난이도는 서버 설정을 따릅니다");
@@ -265,6 +277,7 @@ public final class P2PFlow {
             @Override
             public void onFailed(Failure failure, Exception cause) {
                 guest = null;
+                NetLog.warn("접속 실패: " + address + " " + failure, cause);
                 view.setConnecting(false);
                 view.showStatus(failure.message(), true);
             }
@@ -326,6 +339,7 @@ public final class P2PFlow {
     private final class Events implements SessionListener {
 
         private final int owner = generation + 1;   // startSession이 1 올린 뒤의 값
+        private boolean lagging;                     // 기록용: 랙 상태가 바뀔 때만 남긴다
 
         private boolean mine() {
             return generation == owner && session != null;
@@ -344,6 +358,9 @@ public final class P2PFlow {
 
         @Override
         public void onCountdown(Message.Start start) {
+            if (mine()) {
+                NetLog.info("카운트다운: " + start.mode() + ", 난이도 " + start.difficulty());
+            }
             if (mine() && lobby != null) {
                 lobby.showResult("");
                 lobby.showCountdown(start.countdownMs());
@@ -355,6 +372,7 @@ public final class P2PFlow {
             if (!mine()) {
                 return;
             }
+            NetLog.info("대전 시작");
             lobby = null;
             battle = new P2PBattle(session, start, new P2PBattle.Listener() {
                 @Override public void onBackToLobby() { if (battle != null) backToLobby(); }
@@ -375,12 +393,17 @@ public final class P2PFlow {
 
         @Override
         public void onResult(Outcome outcome) {
+            if (mine()) NetLog.info("결과: " + outcome);
             if (mine() && battle != null) battle.finish(outcome);
         }
 
         @Override
         public void onNetworkStatus(boolean lagging, long rttMillis, long silentMillis) {
             if (!mine()) return;
+            if (lagging != this.lagging) {
+                this.lagging = lagging;
+                NetLog.info((lagging ? "랙 발생" : "랙 회복") + ": 평균 RTT " + rttMillis + "ms, 마지막 수신 " + silentMillis + "ms 전");
+            }
             if (lobby != null) lobby.showNetwork(lagging, rttMillis);
             if (battle != null) battle.updateNetwork(lagging, rttMillis);
             
@@ -389,6 +412,7 @@ public final class P2PFlow {
         @Override
         public void onEnded(End reason) {
             if (!mine())return;
+            NetLog.warn("세션이 끝남: " + reason, null);
             session = null;   // 이미 닫혔으니 close에서 다시 닫지 않는다
             close();
             screens.showMenu(reason.message());
