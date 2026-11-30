@@ -1,157 +1,179 @@
 /**
-* P2P 화면(서버 대기, 클라이언트 접속, 로비)에만 쓰는 모양
-* 글꼴, 배경, 제목, 메뉴 항목은 start_menu.css를 같이 쓴다
+* P2P 화면(서버 대기, 클라이언트 접속, 로비) 전용 초록 터미널 스타일
+* 배경(철판)과 기본 컨테이너는 start_menu.css를 함께 쓴다
 */
 
 .p2p-caption {
-    -fx-font-size: 15px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 14px;
+    -fx-text-fill: #70e874;
 }
 
 .p2p-address {
-    -fx-font-size: 34px;
+    -fx-font-size: 30px;
     -fx-font-weight: bold;
-    -fx-text-fill: #f0f000;
+    -fx-text-fill: #03fa05;
+    -fx-padding: 6 14 6 14;
+    -fx-background-color: rgba(8, 13, 9, 0.92);
+    -fx-border-color: rgba(3, 250, 5, 0.65);
+    -fx-border-width: 1.5;
 }
 
 .p2p-sub {
-    -fx-font-size: 14px;
-    -fx-text-fill: #b4b4c8;
+    -fx-font-size: 13px;
+    -fx-text-fill: #8cf590;
     -fx-text-alignment: center;
 }
 
 .p2p-status {
-    -fx-font-size: 15px;
-    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-text-fill: #03fa05;
     -fx-text-alignment: center;
 }
 
 /** 에러는 색과 함께 앞에 ! 표시를 붙여서 색만으로 구분하지 않는다 (컨트롤러가 붙임) */
 .p2p-status:error {
-    -fx-text-fill: #ff7b7b;
+    -fx-text-fill: #ff690f;
+    -fx-font-weight: bold;
 }
 
 .p2p-hint {
-    -fx-font-size: 13px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 12px;
+    -fx-text-fill: #64d668;
     -fx-text-alignment: center;
 }
 
-.p2p-field {
+.p2p-field,
+.p2p-field:focused {
     -fx-pref-width: 300;
     -fx-max-width: 300;
-    -fx-font-size: 20px;
+    -fx-font-size: 19px;
     -fx-alignment: center;
-    -fx-background-color: #1e1e2c;
-    -fx-text-fill: white;
-    -fx-prompt-text-fill: #6c6c84;
-    -fx-border-color: #f0f000;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
+    -fx-background-color: #090e0a;
+    -fx-text-fill: #03fa05;
+    -fx-prompt-text-fill: rgba(3, 250, 5, 0.42);
+    -fx-border-color: #03fa05;
+    -fx-border-width: 1.5;
+    -fx-border-radius: 0;
+    -fx-background-radius: 0;
 }
 
 .p2p-recent {
     -fx-pref-width: 260;
     -fx-alignment: center;
     -fx-padding: 4 0 4 0;
-    -fx-font-size: 16px;
-    -fx-text-fill: #b4b4c8;
-    -fx-background-radius: 6;
+    -fx-font-size: 15px;
+    -fx-text-fill: #03fa05;
+    -fx-border-color: rgba(3, 250, 5, 0.35);
+    -fx-border-width: 1;
     -fx-cursor: hand;
 }
 
 .p2p-recent:selected {
-    -fx-background-color: #f0f000;
-    -fx-text-fill: #12121c;
+    -fx-background-color: #ff690f;
+    -fx-border-color: #ffd36a;
+    -fx-text-fill: #0b120c;
     -fx-font-weight: bold;
 }
 
 .p2p-mode {
     -fx-pref-width: 110;
     -fx-alignment: center;
-    -fx-padding: 8 0 8 0;
-    -fx-font-size: 18px;
-    -fx-text-fill: #b4b4c8;
-    -fx-border-color: #3a3a50;
-    -fx-border-radius: 6;
-    -fx-background-radius: 6;
+    -fx-padding: 7 0 7 0;
+    -fx-font-size: 16px;
+    -fx-text-fill: #03fa05;
+    -fx-background-color: rgba(10, 16, 11, 0.9);
+    -fx-border-color: rgba(3, 250, 5, 0.55);
+    -fx-border-width: 1.5;
+    -fx-cursor: hand;
 }
 
 .p2p-mode:selected {
-    -fx-background-color: #f0f000;
-    -fx-text-fill: #12121c;
+    -fx-background-color: #ff690f;
+    -fx-text-fill: #0b120c;
     -fx-font-weight: bold;
-    -fx-border-color: #f0f000;
+    -fx-border-color: #ffd36a;
 }
 
 .p2p-ready {
-    -fx-font-size: 18px;
-    -fx-text-fill: #8c8ca4;
+    -fx-font-size: 16px;
+    -fx-text-fill: rgba(3, 250, 5, 0.55);
 }
 
 .p2p-ready:ready {
-    -fx-text-fill: #7ee787;
+    -fx-text-fill: #03fa05;
     -fx-font-weight: bold;
 }
 
 .p2p-countdown {
-    -fx-font-size: 56px;
+    -fx-font-size: 52px;
     -fx-font-weight: bold;
-    -fx-text-fill: #f0f000;
+    -fx-text-fill: #ff8e2b;
 }
 
 .p2p-result {
-    -fx-font-size: 22px;
+    -fx-font-size: 20px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: #03fa05;
 }
 
 .p2p-network {
-    -fx-font-size: 13px;
-    -fx-text-fill: #7ee787;
+    -fx-font-size: 12px;
+    -fx-text-fill: #03fa05;
 }
 
 .p2p-network:lag {
-    -fx-text-fill: #f0b429;
+    -fx-text-fill: #ff690f;
     -fx-font-weight: bold;
 }
 
 .p2p-root {
-    -fx-font-family: "Malgun Gothic";
-    -fx-background-color: #12121c;
+    -fx-font-family: "Gulim", "Dotum", "Malgun Gothic";
+    -fx-background-color: #101417;
 }
 
 .p2p-result-overlay {
-    -fx-background-color: rgba(9, 10, 22, 0.80);
+    -fx-background-color: rgba(6, 9, 7, 0.84);
 }
 
 .p2p-result-card {
-    -fx-background-color: #1d2033;
-    -fx-background-radius: 14;
-    -fx-border-color: #4a5178;
+    -fx-background-color: #101611;
+    -fx-border-color: #03fa05;
     -fx-border-width: 2;
-    -fx-border-radius: 14;
-    -fx-padding: 28 36 28 36;
+    -fx-padding: 0 0 22 0;
+    -fx-effect: dropshadow(gaussian, rgba(3, 250, 5, 0.35), 18, 0.12, 0, 0);
+}
+
+.p2p-result-bar {
+    -fx-background-color: #03fa05;
+    -fx-padding: 5 12 5 12;
+}
+
+.p2p-result-bar-text {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #0a120b;
 }
 
 .p2p-result-title {
-    -fx-font-size: 36px;
+    -fx-font-size: 32px;
     -fx-font-weight: bold;
-    -fx-text-fill: white;
+    -fx-text-fill: #03fa05;
 }
 
 .p2p-result-item {
     -fx-pref-width: 240;
     -fx-alignment: center;
-    -fx-padding: 8 0 8 0;
-    -fx-font-size: 18px;
-    -fx-text-fill: #b4b4c8;
-    -fx-background-radius: 6;
+    -fx-padding: 7 0 7 0;
+    -fx-font-size: 16px;
+    -fx-text-fill: #03fa05;
+    -fx-border-color: rgba(3, 250, 5, 0.45);
+    -fx-border-width: 1;
     -fx-cursor: hand;
 }
 
 .p2p-result-item:selected {
-    -fx-background-color: #f0f000;
-    -fx-text-fill: #12121c;
+    -fx-background-color: #ff690f;
+    -fx-border-color: #ffd36a;
+    -fx-text-fill: #0b120c;
     -fx-font-weight: bold;
 }

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.Arrays;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.tetr11s.fx.FxTestBase;
@@ -41,9 +42,15 @@ class BoardViewRenderTest extends FxTestBase {
     private static final Color GARBAGE = Color.rgb(120, 120, 120);
     private static final int BOTTOM = Board.HEIGHT - 1;
 
-    private final DefaultPalette palette = new DefaultPalette();
+    private DefaultPalette palette;
     /** 무늬가 없는 I 블럭 색 (칸 가운데 픽셀이 이 색 그대로 나온다) */
-    private final Color iColor = palette.getColor(Tetromino.I);
+    private Color iColor;
+
+    @BeforeEach
+    void initPalette() {
+        palette = new DefaultPalette();
+        iColor = palette.getColor(Tetromino.I);
+    }
 
     private static GameManager iGame(Board board) {
         GameManager game = new GameManager(board, () -> Tetromino.I, Difficulty.NORMAL);

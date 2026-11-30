@@ -11,7 +11,7 @@
         stylesheets="@../css/score_board.css" styleClass="scoreboard"
         focusTraversable="true" onKeyPressed="#onKeyPressed" onKeyReleased="#onKeyReleased">
         <top>
-            <VBox alignment="CENTER" spacing="2">
+            <VBox alignment="CENTER" spacing="2" styleClass="terminal-top">
                 <children>
                     <Label text="SCOREBOARD" styleClass="title"/>
                     <Label fx:id="modeLabel" styleClass="difficulty-label"/>
@@ -21,7 +21,7 @@
             </VBox>
         </top>
         <center>
-               <VBox spacing="2">
+               <VBox spacing="2" styleClass="terminal-body">
                       <children>
                              <HBox styleClass="header-row">
                                     <children>
@@ -38,7 +38,7 @@
                </VBox>
         </center>
         <bottom>
-               <VBox alignment="CENTER" spacing="10">
+               <VBox alignment="CENTER" spacing="10" styleClass="terminal-bottom">
                       <children>
                              <!--
                              '시작 메뉴로', '게임 종료' 항목은 ScoreBoardController가 채운다

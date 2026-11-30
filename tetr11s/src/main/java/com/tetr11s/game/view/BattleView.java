@@ -9,6 +9,8 @@ import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.battle.BattleResult;
 import com.tetr11s.game.controller.BattleKeyBindings;
 import com.tetr11s.settings.DefaultPalette;
+import com.tetr11s.ui.SpinningFurBoxView;
+import com.tetr11s.ui.UiSkin;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -16,6 +18,7 @@ import javafx.scene.Cursor;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -26,8 +29,8 @@ import javafx.scene.text.FontWeight;
 /**
  * 로컬 2인 대전 화면 전체(1윈도우 2보드).
  *
- * 상단 바(모드명 · 남은 시간 타이머 · ESC 안내), 중앙 대칭 2인 보드(P1 | P2),
- * 그리고 승패가 결정됐을 때 덮어 올라오는 결과 오버레이로 구성된다.
+ * 상단 터미널 바(모드명 · 남은 시간 타이머 · ESC 안내), 중앙 대칭 2인 보드(P1 | 회전 박스 | P2),
+ * 그리고 승패가 결정됐을 때 덮어 올라오는 초록 터미널 결과 팝업으로 구성된다.
  */
 public class BattleView extends StackPane {
 
@@ -43,13 +46,13 @@ public class BattleView extends StackPane {
     private static final Color URGENT_COLOR = Color.rgb(255, 90, 90);
     private static final List<String> RESULT_MENU_LABELS = List.of("다시 대전", "시작 메뉴로", "게임 종료");
     private static final String MENU_ITEM_STYLE =
-            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 8 0 8 0; "
-            + "-fx-font-family: 'Malgun Gothic'; -fx-font-size: 18px; "
-            + "-fx-text-fill: #b4b4c8; -fx-background-radius: 6;";
+            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 7 0 7 0; "
+            + "-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic'; -fx-font-size: 16px; "
+            + "-fx-text-fill: #03fa05; -fx-border-color: rgba(3, 250, 5, 0.45); -fx-border-width: 1;";
     private static final String MENU_ITEM_SELECTED_STYLE =
-            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 8 0 8 0; "
-            + "-fx-font-family: 'Malgun Gothic'; -fx-font-size: 18px; -fx-font-weight: bold; "
-            + "-fx-background-color: #f0f000; -fx-text-fill: #12121c; -fx-background-radius: 6;";
+            "-fx-pref-width: 240; -fx-alignment: center; -fx-padding: 7 0 7 0; "
+            + "-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic'; -fx-font-size: 16px; -fx-font-weight: bold; "
+            + "-fx-background-color: #f0f000; -fx-text-fill: #0b110c; -fx-border-color: #03fa05; -fx-border-width: 1;";
 
     private final BattleManager battle;
     private final String p1Name;   // 보드 제목·승자 이름 (2인 대전: PLAYER 1 / PLAYER 2, AI 대전: PLAYER / AI)
@@ -101,8 +104,8 @@ public class BattleView extends StackPane {
                 + " (" + battle.getPlayer1().getDifficulty().displayName() + ")"
                 + (vsAi ? " · AI: " + aiLevel.displayName() : "");
         Label modeLabel = new Label(modeText);
-        modeLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 16));
-        modeLabel.setTextFill(Color.rgb(210, 215, 230));
+        modeLabel.setFont(UiSkin.terminalFont(15, true));
+        modeLabel.setTextFill(UiSkin.PHOSPHOR_GREEN);
 
         this.timerLabel = new Label(battle.getMode() == BattleMode.TIME_LIMIT
                 ? formatRemainingTime(battle.getRemainingMillis())
@@ -111,8 +114,8 @@ public class BattleView extends StackPane {
         timerLabel.setTextFill(Color.WHITE);
 
         Label exitHint = new Label("ESC : 일시정지");
-        exitHint.setFont(Font.font("Malgun Gothic", 13));
-        exitHint.setTextFill(Color.rgb(150, 155, 175));
+        exitHint.setFont(UiSkin.terminalFont(13, false));
+        exitHint.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
         BorderPane topBar = new BorderPane();
         topBar.setLeft(modeLabel);
@@ -121,31 +124,47 @@ public class BattleView extends StackPane {
         BorderPane.setAlignment(modeLabel, Pos.CENTER_LEFT);
         BorderPane.setAlignment(timerLabel, Pos.CENTER);
         BorderPane.setAlignment(exitHint, Pos.CENTER_RIGHT);
-        topBar.setPadding(new Insets(0, 8, 8, 8));
+        topBar.setPadding(new Insets(6, 14, 6, 14));
+        topBar.setStyle("-fx-background-color: rgba(14, 20, 15, 0.92); "
+                + "-fx-border-color: #03fa05; -fx-border-width: 1.5;");
 
-        // ----- 중앙 2인 대칭 보드 -----
-        Region divider = new Region();
-        divider.setPrefWidth(2);
-        divider.setMinWidth(2);
-        divider.setMaxWidth(2);
-        divider.setStyle("-fx-background-color: #2e3248;");
+        // ----- 중앙 2인 대칭 보드 + 가운데 3D 회전 박스 -----
+        Region upperDivider = new Region();
+        upperDivider.setPrefWidth(2);
+        upperDivider.setMaxWidth(2);
+        upperDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
+        VBox.setVgrow(upperDivider, Priority.ALWAYS);
 
-        HBox arenas = new HBox(16, p1View, divider, p2View);
+        SpinningFurBoxView centerBox = new SpinningFurBoxView(60);
+
+        Region lowerDivider = new Region();
+        lowerDivider.setPrefWidth(2);
+        lowerDivider.setMaxWidth(2);
+        lowerDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
+        VBox.setVgrow(lowerDivider, Priority.ALWAYS);
+
+        VBox centerColumn = new VBox(8, upperDivider, centerBox, lowerDivider);
+        centerColumn.setAlignment(Pos.CENTER);
+        centerColumn.setPrefWidth(62);
+        centerColumn.setMinWidth(62);
+        centerColumn.setMaxWidth(62);
+
+        HBox arenas = new HBox(4, p1View, centerColumn, p2View);
         arenas.setAlignment(Pos.CENTER);
 
         BorderPane mainLayout = new BorderPane();
         mainLayout.setTop(topBar);
         mainLayout.setCenter(arenas);
-        mainLayout.setPadding(new Insets(16, 20, 16, 20));
-        mainLayout.setStyle("-fx-background-color: #161824;");
+        BorderPane.setMargin(topBar, new Insets(0, 0, 6, 0));
+        mainLayout.setPadding(new Insets(10, 10, 10, 10));
 
-        // ----- 승패 결과 오버레이 -----
+        // ----- 초록 터미널 일시정지 / 승패 결과 팝업 -----
         this.winnerLabel = new Label("");
-        winnerLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 38));
+        winnerLabel.setFont(UiSkin.terminalFont(34, true));
 
         this.resultDetailLabel = new Label("");
-        resultDetailLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 18));
-        resultDetailLabel.setTextFill(Color.rgb(220, 224, 240));
+        resultDetailLabel.setFont(UiSkin.terminalFont(17, true));
+        resultDetailLabel.setTextFill(UiSkin.PHOSPHOR_GREEN);
 
         this.resultMenuItems = RESULT_MENU_LABELS.stream().map(Label::new).toList();
         for (int i = 0; i < resultMenuItems.size(); i++) {
@@ -167,23 +186,23 @@ public class BattleView extends StackPane {
         setResultMenuSelection(0);
 
         this.actionHintLabel = new Label("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
-        actionHintLabel.setFont(Font.font("Malgun Gothic", 15));
-        actionHintLabel.setTextFill(Color.rgb(175, 180, 200));
+        actionHintLabel.setFont(UiSkin.terminalFont(14, false));
+        actionHintLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
-        VBox card = new VBox(14, winnerLabel, resultDetailLabel, resultMenuBox, actionHintLabel);
-        card.setAlignment(Pos.CENTER);
-        card.setPadding(new Insets(32, 48, 32, 48));
-        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        card.setStyle("-fx-background-color: #1d2033; -fx-background-radius: 14; "
-                + "-fx-border-color: #4a5178; -fx-border-width: 2; -fx-border-radius: 14;");
+        StackPane card = UiSkin.createTerminalPopupCard(
+                "SYSTEM // BATTLE TERMINAL",
+                winnerLabel,
+                UiSkin.terminalDivider(),
+                resultDetailLabel,
+                resultMenuBox,
+                UiSkin.terminalDivider(),
+                actionHintLabel);
 
-        this.resultOverlay = new VBox(card);
-        resultOverlay.setAlignment(Pos.CENTER);
-        resultOverlay.setStyle("-fx-background-color: rgba(9, 10, 22, 0.78);");
-        resultOverlay.setVisible(false);
-        resultOverlay.setMouseTransparent(true);
+        this.resultOverlay = UiSkin.createTerminalOverlay(card);
 
-        getChildren().addAll(mainLayout, resultOverlay);
+        UiSkin.applyMetalBackground(this);
+        Region scrim = UiSkin.createMetalScrim(0.46);
+        getChildren().addAll(scrim, mainLayout, resultOverlay);
 
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);

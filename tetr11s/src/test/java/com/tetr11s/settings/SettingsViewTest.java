@@ -236,7 +236,9 @@ class SettingsViewTest extends FxTestBase {
         @SuppressWarnings("unchecked")
         ComboBox<String> combo = find(view, ComboBox.class, c -> true);
         runFx(() -> combo.getEditor().setText("내설정"));
-        runFxClosingDialogs(() -> button("덮어쓰기").fire());
+        int dialogs = runFxClosingDialogs(() -> button("덮어쓰기").fire());
+        assertEquals(0, dialogs, "프리셋 덮어쓰기 성공 시 별도 윈도우 팝업이 뜨지 않는다");
+        assertTrue(footer().contains("[내설정]"));
 
         bindings.bind(GameAction.HOLD, KeyCode.B);
         runFx(() -> combo.getEditor().setText("내설정"));

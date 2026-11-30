@@ -9,12 +9,15 @@ import com.tetr11s.net.flow.P2PBattle;
 import com.tetr11s.net.session.SessionListener;
 import com.tetr11s.settings.DefaultPalette;
 import com.tetr11s.settings.KeyBindings;
+import com.tetr11s.ui.SpinningFurBoxView;
+import com.tetr11s.ui.UiSkin;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -62,21 +65,21 @@ public class P2PBattleView extends StackPane {
         this.myView = new BattlePlayerView("나", MY_ACCENT, battle.game(), palette, helpText(bindings), true);
         this.peerView = new BattlePlayerView("상대", PEER_ACCENT, palette);
 
-        // ----- 상단 바 -----
+        // ----- 상단 터미널 바 -----
         Label modeLabel = new Label("P2P 대전 · " + battle.mode().displayName()
                 + " (" + battle.difficulty().displayName() + ")");
-        modeLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 16));
-        modeLabel.setTextFill(Color.rgb(210, 215, 230));
+        modeLabel.setFont(UiSkin.terminalFont(15, true));
+        modeLabel.setTextFill(UiSkin.PHOSPHOR_GREEN);
 
         this.timerLabel = new Label("VS");
         timerLabel.setFont(Font.font("Monospaced", FontWeight.BOLD, 24));
         timerLabel.setTextFill(Color.WHITE);
 
         this.networkLabel = new Label("");
-        networkLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 13));
+        networkLabel.setFont(UiSkin.terminalFont(13, true));
         this.escHintLabel = new Label("");
-        escHintLabel.setFont(Font.font("Malgun Gothic", 13));
-        escHintLabel.setTextFill(HINT_COLOR);
+        escHintLabel.setFont(UiSkin.terminalFont(13, false));
+        escHintLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
         HBox rightBox = new HBox(16, networkLabel, escHintLabel);
         rightBox.setAlignment(Pos.CENTER_RIGHT);
 
@@ -87,50 +90,65 @@ public class P2PBattleView extends StackPane {
         BorderPane.setAlignment(modeLabel, Pos.CENTER_LEFT);
         BorderPane.setAlignment(timerLabel, Pos.CENTER);
         BorderPane.setAlignment(rightBox, Pos.CENTER_RIGHT);
-        topBar.setPadding(new Insets(0, 8, 8, 8));
+        topBar.setPadding(new Insets(6, 14, 6, 14));
+        topBar.setStyle("-fx-background-color: rgba(14, 20, 15, 0.92); "
+                + "-fx-border-color: #03fa05; -fx-border-width: 1.5;");
 
-        // ----- 중앙 2보드 -----
-        Region divider = new Region();
-        divider.setPrefWidth(2);
-        divider.setMinWidth(2);
-        divider.setMaxWidth(2);
-        divider.setStyle("-fx-background-color: #2e3248;");
+        // ----- 중앙 2보드 + 가운데 3D 회전 박스 -----
+        Region upperDivider = new Region();
+        upperDivider.setPrefWidth(2);
+        upperDivider.setMaxWidth(2);
+        upperDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
+        VBox.setVgrow(upperDivider, Priority.ALWAYS);
 
-        HBox arenas = new HBox(16, myView, divider, peerView);
+        SpinningFurBoxView centerBox = new SpinningFurBoxView(60);
+
+        Region lowerDivider = new Region();
+        lowerDivider.setPrefWidth(2);
+        lowerDivider.setMaxWidth(2);
+        lowerDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
+        VBox.setVgrow(lowerDivider, Priority.ALWAYS);
+
+        VBox centerColumn = new VBox(8, upperDivider, centerBox, lowerDivider);
+        centerColumn.setAlignment(Pos.CENTER);
+        centerColumn.setPrefWidth(62);
+        centerColumn.setMinWidth(62);
+        centerColumn.setMaxWidth(62);
+
+        HBox arenas = new HBox(4, myView, centerColumn, peerView);
         arenas.setAlignment(Pos.CENTER);
 
         BorderPane mainLayout = new BorderPane();
         mainLayout.setTop(topBar);
         mainLayout.setCenter(arenas);
-        mainLayout.setPadding(new Insets(16, 20, 16, 20));
-        mainLayout.setStyle("-fx-background-color: #161824;");
+        BorderPane.setMargin(topBar, new Insets(0, 0, 6, 0));
+        mainLayout.setPadding(new Insets(10, 10, 10, 10));
 
-        // ----- 판정 대기 / 결과 오버레이 (로컬 대전의 결과 카드와 같은 모양) -----
+        // ----- 초록 터미널 판정 대기 / 결과 팝업 -----
         this.titleLabel = new Label("");
-        titleLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 38));
+        titleLabel.setFont(UiSkin.terminalFont(34, true));
 
         this.detailLabel = new Label("");
-        detailLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 18));
-        detailLabel.setTextFill(Color.rgb(220, 224, 240));
+        detailLabel.setFont(UiSkin.terminalFont(17, true));
+        detailLabel.setTextFill(UiSkin.PHOSPHOR_GREEN);
 
         this.actionHintLabel = new Label("");
-        actionHintLabel.setFont(Font.font("Malgun Gothic", 15));
-        actionHintLabel.setTextFill(Color.rgb(175, 180, 200));
+        actionHintLabel.setFont(UiSkin.terminalFont(14, false));
+        actionHintLabel.setTextFill(UiSkin.PHOSPHOR_GREEN_DIM);
 
-        VBox card = new VBox(14, titleLabel, detailLabel, actionHintLabel);
-        card.setAlignment(Pos.CENTER);
-        card.setPadding(new Insets(32, 48, 32, 48));
-        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        card.setStyle("-fx-background-color: #1d2033; -fx-background-radius: 14; "
-                + "-fx-border-color: #4a5178; -fx-border-width: 2; -fx-border-radius: 14;");
+        StackPane card = UiSkin.createTerminalPopupCard(
+                "SYSTEM // P2P TERMINAL",
+                titleLabel,
+                UiSkin.terminalDivider(),
+                detailLabel,
+                UiSkin.terminalDivider(),
+                actionHintLabel);
 
-        this.overlay = new VBox(card);
-        overlay.setAlignment(Pos.CENTER);
-        overlay.setStyle("-fx-background-color: rgba(9, 10, 22, 0.78);");
-        overlay.setVisible(false);
-        overlay.setMouseTransparent(true);
+        this.overlay = UiSkin.createTerminalOverlay(card);
 
-        getChildren().addAll(mainLayout, overlay);
+        UiSkin.applyMetalBackground(this);
+        Region scrim = UiSkin.createMetalScrim(0.46);
+        getChildren().addAll(scrim, mainLayout, overlay);
 
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);

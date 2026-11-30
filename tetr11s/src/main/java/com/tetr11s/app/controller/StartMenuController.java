@@ -1,11 +1,11 @@
 package com.tetr11s.app.controller;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 import com.tetr11s.app.ScreenManager;
@@ -19,6 +19,7 @@ import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.effect.BlendMode;
 import javafx.scene.effect.DropShadow;
@@ -30,7 +31,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
-import javafx.scene.text.Font;
 
 /**
  * 시작화면 컨트롤러 (5계층 연출 통합 관리).
@@ -67,7 +67,7 @@ public class StartMenuController {
     private static final double GLITCH_STAMP_INTERVAL_SEC = 0.55;
 
     private static final String ASSET_BASE = "/com/tetr11s/assets/start/";
-    private static final String BUTTON_FONT_PATH = "/com/tetr11s/assets/fonts/HVD_Peace.ttf";
+    private static final String LABEL_ASSET_BASE = ASSET_BASE + "labels/";
 
     private static final Image IMG_PLATE = loadImage(ASSET_BASE + "start_0.png");
     private static final Image IMG_BTN_NORMAL = loadImage(ASSET_BASE + "start_btn.png");
@@ -78,7 +78,14 @@ public class StartMenuController {
     private static final Image IMG_STICKER_BULLET = loadImage(ASSET_BASE + "sticker_1.png");
     private static final Image IMG_STICKER_UD = loadImage(ASSET_BASE + "sticker_ud.png");
     private static final Image IMG_STICKER_ENTER = loadImage(ASSET_BASE + "sticker_enter.png");
-    private static final String BUTTON_FONT_FAMILY = loadButtonFontFamily();
+    private static final Map<String, Image[]> BUTTON_LABEL_IMAGES = Map.of(
+            "normal mode", loadLabelPair("btn_normal_mode"),
+            "item mode",   loadLabelPair("btn_item_mode"),
+            "2 players",   loadLabelPair("btn_2_players"),
+            "settings",    loadLabelPair("btn_settings"),
+            "score board", loadLabelPair("btn_score_board"),
+            "QUIT",        loadLabelPair("btn_quit")
+    );
 
     private ScreenManager screenManager;
 
@@ -207,7 +214,17 @@ public class StartMenuController {
 
         Label label = new Label(text);
         label.getStyleClass().add("start-menu-btn-label");
-        applyButtonFont(label);
+        Image[] pair = BUTTON_LABEL_IMAGES.get(text);
+        ImageView textImageView = null;
+        if (pair != null && pair[0] != null) {
+            textImageView = new ImageView(pair[0]);
+            textImageView.setFitWidth(BTN_W);
+            textImageView.setFitHeight(BTN_H);
+            textImageView.setPreserveRatio(true);
+            textImageView.setSmooth(true);
+            label.setGraphic(textImageView);
+            label.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+        }
 
         StackPane container = new StackPane(bgView, label);
         container.getStyleClass().add("start-menu-btn");
@@ -221,7 +238,8 @@ public class StartMenuController {
             selectIndex(index);
             menu.activate();
         });
-        return new MenuButtonNode(container, bgView, label);
+        return new MenuButtonNode(container, bgView, label, textImageView,
+                pair != null ? pair[0] : null, pair != null ? pair[1] : null);
     }
 
     private void selectIndex(int index) {
@@ -257,6 +275,10 @@ public class StartMenuController {
             boolean isSelected = (i == selected);
             node.container.pseudoClassStateChanged(SELECTED, isSelected);
             node.bgView.setImage(isSelected && IMG_BTN_HOLD != null ? IMG_BTN_HOLD : IMG_BTN_NORMAL);
+            if (node.textView != null) {
+                node.textView.setImage(isSelected && node.selectedTextImage != null
+                        ? node.selectedTextImage : node.normalTextImage);
+            }
             node.container.setEffect(isSelected ? neonGlow : null);
             node.container.setScaleX(isSelected ? 1.04 : 1.0);
             node.container.setScaleY(isSelected ? 1.04 : 1.0);
@@ -453,11 +475,11 @@ public class StartMenuController {
         screenManager.refreshStartMenu("크기: " + res + " (" + next + "배)");
     }
 
-    private static void applyButtonFont(Label label) {
-        if (BUTTON_FONT_FAMILY != null) {
-            // 인라인 스타일로 지정해야 루트의 -fx-font-family("Malgun Gothic") 상속보다 우선 적용된다
-            label.setStyle("-fx-font-family: '" + BUTTON_FONT_FAMILY + "';");
-        }
+    private static Image[] loadLabelPair(String baseName) {
+        return new Image[] {
+                loadImage(LABEL_ASSET_BASE + baseName + ".png"),
+                loadImage(LABEL_ASSET_BASE + baseName + "_sel.png")
+        };
     }
 
     private static Image loadImage(String resourcePath) {
@@ -468,19 +490,8 @@ public class StartMenuController {
         return new Image(url.toExternalForm());
     }
 
-    private static String loadButtonFontFamily() {
-        try (InputStream stream = StartMenuController.class.getResourceAsStream(BUTTON_FONT_PATH)) {
-            if (stream == null) {
-                return null;
-            }
-            Font loaded = Font.loadFont(stream, 19);
-            return loaded == null ? null : loaded.getFamily();
-        } catch (IOException e) {
-            return null;
-        }
-    }
-
-    private record MenuButtonNode(StackPane container, ImageView bgView, Label label) {
+    private record MenuButtonNode(StackPane container, ImageView bgView, Label label,
+                                  ImageView textView, Image normalTextImage, Image selectedTextImage) {
     }
 
     private record StickerSpec(Image image, double width, double height, double startX, double startY) {

@@ -14,13 +14,13 @@ P2P 클라이언트 접속 화면: 서버 IP를 입력하거나 최근 주소를
         prefWidth="480" prefHeight="640"
         stylesheets="@../css/start_menu.css,@../css/p2p.css" styleClass="start-menu">
         <top>
-                <VBox alignment="CENTER" spacing="8">
+                <VBox alignment="CENTER" spacing="8" styleClass="terminal-top">
                         <Label text="CLIENT" styleClass="title"/>
                         <Label text="서버의 IP 주소를 입력하세요" styleClass="key-hint"/>
                 </VBox>
         </top>
         <center>
-                <VBox alignment="CENTER" spacing="14">
+                <VBox alignment="CENTER" spacing="14" styleClass="terminal-body">
                         <TextField fx:id="addressField" promptText="예: 192.168.0.12" styleClass="p2p-field"
                                 onAction="#onSubmit"/>
                         <Label fx:id="statusLabel" styleClass="p2p-status" wrapText="true"/>
@@ -29,7 +29,7 @@ P2P 클라이언트 접속 화면: 서버 IP를 입력하거나 최근 주소를
                 </VBox>
         </center>
         <bottom>
-                <VBox alignment="CENTER" spacing="8">
+                <VBox alignment="CENTER" spacing="8" styleClass="terminal-bottom">
                         <Label text="포트를 바꿨다면 IP 뒤에 :포트 를 붙이세요 (예: 192.168.0.12:5000)" styleClass="p2p-hint" wrapText="true"/>
                         <Label fx:id="keyHintLabel" styleClass="key-hint"/>
                 </VBox>

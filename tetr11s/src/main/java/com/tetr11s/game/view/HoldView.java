@@ -5,7 +5,9 @@ import java.util.List;
 import com.tetr11s.game.GameManager;
 import com.tetr11s.game.ItemGameManager;
 import com.tetr11s.settings.DefaultPalette;
+import com.tetr11s.ui.UiSkin;
 
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
@@ -31,12 +33,10 @@ public class HoldView extends VBox {
         // 블럭 그리기는 다음 블럭 칸과 같다 (4x4 칸, 아이템 표시 포함)
         this.blockView = new NextBlockView(palette);
         blockView.setCentered(true);
-        // 빈 홀드 칸도 자리가 보이도록 어두운 바탕과 테두리를 깐다
-        StackPane box = new StackPane(blockView);
-        box.setStyle("-fx-background-color: #111111; -fx-border-color: #888888; -fx-border-width: 1;");
-        box.setMaxSize(StackPane.USE_PREF_SIZE, StackPane.USE_PREF_SIZE);
+        // 9-slice CRT 프레임으로 홀드 칸을 감싼다
+        StackPane box = UiSkin.wrapCrtPanel(blockView, 6, new Insets(2), false);
 
-        setSpacing(6);
+        setSpacing(4);
         setAlignment(Pos.TOP_LEFT);
         getChildren().addAll(title, box);
     }
