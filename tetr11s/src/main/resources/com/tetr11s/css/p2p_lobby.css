@@ -1,0 +1,224 @@
+/**
+* P2P 로비 (p2p_lobby.fxml) 전용: 위치, 크기, 간격, 결과 카드
+* 색과 패널 모양은 crt_panel.css (메뉴 화면·스코어보드와 같이 씀)
+* 서버 대기·클라이언트 접속 화면은 p2p_connect.css
+*
+* 세로 위치는 위에서부터 차례로 쌓인다
+* 제목 → 연결 정보 → 대전 모드 → 모드 설명 → 나/상대 준비 → 게임 시작 버튼 → 카운트다운 → 결과
+* → (남는 공간) → 구분선 → 연결 상태 → 메시지 → 키 안내
+*/
+.lobby-panel {
+    -fx-padding: 20 0 0 0;   /* 위쪽: 회색 안쪽 테두리와 제목 사이 */
+}
+
+/** 서버/클라이언트 · 상대 주소 · 난이도 */
+.lobby-connection {
+    -fx-font-size: 14px;
+    -fx-text-fill: crt-text-green;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-padding: 6 0 0 0;
+}
+
+/** 작은 제목 (대전 모드, 나, 상대) */
+.lobby-caption {
+    -fx-font-size: 15px;
+    -fx-text-fill: crt-text-green;
+}
+
+.lobby-mode-caption {
+    -fx-padding: 48 0 0 0;   /* 연결 정보와 대전 모드 사이 */
+}
+
+/* ---------- 대전 모드 (일반 / 아이템 / 시간제한) ---------- */
+
+.lobby-modes {
+    -fx-spacing: 6;
+    -fx-padding: 10 0 0 0;
+}
+
+/** 모드 항목은 컨트롤러가 p2p-mode 클래스로 만든다. 고른 모드에 둥근 테두리 상자 */
+.lobby-modes .p2p-mode {
+    -fx-font-size: 18px;
+    -fx-text-fill: crt-text-bright;
+    -fx-alignment: center;
+    -fx-min-width: 104;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-max-height: 40;
+    -fx-padding: 0 12 0 12;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-cursor: hand;
+}
+
+.lobby-modes .p2p-mode:selected {
+    -fx-border-color: crt-text-green;
+}
+
+/** 고른 모드 설명. 두 줄까지 자리를 잡아 둬서 모드를 바꿔도 아래가 들썩이지 않는다 */
+.lobby-description {
+    -fx-font-size: 14px;
+    -fx-text-fill: crt-text-desc;
+    -fx-text-alignment: center;
+    -fx-alignment: top-center;
+    -fx-max-width: 360;
+    -fx-min-height: 44;
+    -fx-padding: 10 0 0 0;
+}
+
+/* ---------- 나 / 상대 준비 상태 + 게임 시작 버튼 ---------- */
+
+.lobby-players {
+    -fx-spacing: 70;
+    -fx-padding: 34 0 20 0;   /* 위: 모드 설명과 사이, 아래: 게임 시작 버튼과 사이 */
+}
+
+.lobby-player {
+    -fx-spacing: 4;
+}
+
+/** 대기 중은 흐리게, 준비 완료는 밝고 굵게 (색만으로 구분하지 않도록 굵기도 바꾼다) */
+.p2p-ready {
+    -fx-font-size: 18px;
+    -fx-text-fill: rgba(137, 241, 105, 0.5);
+}
+
+.p2p-ready:ready {
+    -fx-text-fill: crt-text-bright;
+    -fx-font-weight: bold;
+}
+
+/** 게임 시작 / 준비 취소. 누를 수 있을 때 둥근 테두리 상자, 카운트다운 중에는 글자만 */
+.lobby-ready-button {
+    -fx-font-size: 21px;
+    -fx-text-fill: crt-text-bright;
+    -fx-alignment: center;
+    -fx-min-width: 147;
+    -fx-min-height: 44;
+    -fx-pref-height: 44;
+    -fx-max-height: 44;
+    -fx-padding: 0 18 0 18;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-cursor: hand;
+}
+
+.lobby-ready-button:selected {
+    -fx-border-color: crt-text-green;
+}
+
+/** 카운트다운 숫자 (3, 2, 1, 시작!) */
+.lobby-countdown {
+    -fx-padding: 6 0 0 0;
+    -fx-font-size: 52px;
+    -fx-font-weight: bold;
+    -fx-text-fill: crt-text-bright;
+}
+
+/** 지난 판 결과 한 줄 (결과 카드를 닫은 뒤에도 남는다) */
+.lobby-result {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: crt-text-bright;
+}
+
+/* ---------- 아래 묶음 ---------- */
+
+/** 연결 상태 (연결 좋음 / 랙 발생). 랙이면 주황 + 굵게 */
+.lobby-network {
+    -fx-font-size: 12px;
+    -fx-text-fill: crt-text-green;
+    -fx-padding: 10 0 0 0;
+}
+
+.lobby-network:lag {
+    -fx-text-fill: #ff690f;
+    -fx-font-weight: bold;
+}
+
+/** 안내 메시지 (상대가 준비를 취소했습니다 등). 비어 있어도 자리를 잡아 둔다 */
+.lobby-message {
+    -fx-font-size: 13px;
+    -fx-text-fill: crt-text-green;
+    -fx-text-alignment: center;
+    -fx-alignment: center;
+    -fx-max-width: 380;
+    -fx-min-height: 34;
+}
+
+.lobby-panel .crt-key-hint {
+    -fx-padding: 0 0 20.5 0;   /* 아래쪽: 키 안내와 회색 안쪽 테두리 사이 */
+}
+
+/* ---------- 지난 판 결과 카드 ---------- */
+
+/** 카드 뒤로 로비를 어둡게 덮는다 */
+.lobby-result-overlay {
+    -fx-background-color: rgba(4, 5, 0, 0.84);
+}
+
+/** 패널과 같은 모양의 작은 창: 검은 띠 + 회색 안쪽 테두리 + 초록 화면 */
+.lobby-result-card {
+    -fx-background-color: crt-panel-black, crt-panel-center;
+    -fx-background-insets: 0, 10;
+    -fx-border-color: crt-outline;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 10;
+    -fx-padding: 0 0 28 0;
+    -fx-effect: dropshadow(gaussian, rgba(3, 250, 5, 0.25), 18, 0.1, 0, 0);
+}
+
+.lobby-result-bar {
+    -fx-padding: 8 14 8 14;
+    -fx-border-color: transparent transparent crt-line transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.lobby-result-bar-text {
+    -fx-font-size: 12px;
+    -fx-text-fill: crt-text-green;
+}
+
+.lobby-result-body {
+    -fx-spacing: 12;
+    -fx-padding: 18 28 0 28;
+}
+
+/** 승리! / 패배 / 무승부. 글자색은 컨트롤러가 정하므로 여기서는 크기만 */
+.lobby-result-title {
+    -fx-font-size: 34px;
+}
+
+.lobby-result-sub {
+    -fx-font-size: 14px;
+    -fx-text-fill: crt-text-desc;
+}
+
+.lobby-result-menu {
+    -fx-spacing: 4;
+    -fx-padding: 6 0 0 0;
+}
+
+/** 결과 카드 메뉴 항목은 컨트롤러가 p2p-result-item 클래스로 만든다 */
+.lobby-result-menu .p2p-result-item {
+    -fx-font-size: 19px;
+    -fx-text-fill: crt-text-bright;
+    -fx-alignment: center;
+    -fx-min-width: 200;
+    -fx-min-height: 38;
+    -fx-pref-height: 38;
+    -fx-max-height: 38;
+    -fx-padding: 0 18 0 18;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-cursor: hand;
+}
+
+.lobby-result-menu .p2p-result-item:selected {
+    -fx-border-color: crt-text-green;
+}

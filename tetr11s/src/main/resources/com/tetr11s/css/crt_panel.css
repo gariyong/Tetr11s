@@ -1,0 +1,144 @@
+/**
+* 둥근 CRT 패널 화면 공통 스타일 (메뉴 화면, 스코어보드가 같이 쓴다)
+*
+* 쓰는 화면: 메뉴 화면, 스코어보드, P2P 로비
+*
+* 겹치는 순서 (아래에서 위로)
+* 1. .crt-screen   철판 배경
+* 2. .crt-panel    검은 직각 패널 + 가운데가 밝은 초록 화면 + 회색 안쪽 테두리
+* 3. .crt-corners  패널 네 귀퉁이의 초록 꺾쇠 (ㄱ자 표시)
+*
+* 색은 아래 .crt-screen에 이름을 붙여 모아 두었다. 여기만 바꾸면 세 화면이 같이 바뀐다
+*
+* 주의: JavaFX CSS의 -fx-font-family는 쉼표로 여러 개를 적어도 첫 번째만 쓴다
+* 그래서 "Serif" 하나만 적는다 (Windows/macOS 모두 Times New Roman, 한글은 OS 명조 계열로 대체)
+*/
+.crt-screen {
+    crt-text-bright: #c4ffae;   /* 제목, 메뉴 항목 */
+    crt-text-green: #89f169;    /* 부제, 선택 테두리, 스코어보드 표 */
+    crt-text-desc: #95c582;     /* 항목 설명 */
+    crt-text-hint: #69ba4f;     /* 맨 아래 키 안내 */
+    crt-line: #50903b;          /* 설명 위 구분선 */
+    crt-frame-green: #03fa05;   /* 귀퉁이 초록 꺾쇠 */
+    crt-panel-black: #040500;   /* 패널 바깥 테두리 띠 */
+    crt-panel-edge: #060a00;    /* 화면 가장자리 (어두운 쪽) */
+    crt-panel-center: #0d1d05;  /* 화면 가운데 (밝은 쪽) */
+    crt-outline: #50514e;       /* 회색 안쪽 테두리 */
+
+    -fx-font-family: "Serif";
+    -fx-background-color: #101417;
+    -fx-background-image: url("../assets/metal_tile.png");
+    -fx-background-repeat: repeat;
+    -fx-background-size: 256 256;
+}
+
+/* ---------- 패널 ---------- */
+
+/**
+* 패널 (배경 3겹 + 테두리 1겹), 모서리는 모두 직각
+* 1. 검은 패널
+* 2. 가운데 밝은 초록 (좌우 가장자리로 갈수록 어두워짐)
+* 3. 네 귀퉁이를 조금 더 어둡게 (타원형 비네팅)
+* 테두리: 회색 안쪽 테두리
+* insets 순서는 위 오른쪽 아래 왼쪽
+*/
+.crt-panel {
+    -fx-background-color:
+        crt-panel-black,
+        linear-gradient(to right,
+            crt-panel-edge 0%, #070e01 4%, #091101 7%, #0b1803 11.5%, crt-panel-center 16%,
+            crt-panel-center 84%, #0b1803 88.5%, #091101 93%, #070e01 96%, crt-panel-edge 100%),
+        radial-gradient(center 50% 50%, radius 70%,
+            transparent 72%, rgba(4, 5, 0, 0.45) 82%, rgba(4, 5, 0, 0.85) 100%);
+    -fx-background-insets:
+        15 16.5 11.5 16.5,
+        28.5 32 25 32,
+        28.5 32 25 32;
+    -fx-border-color: crt-outline;
+    -fx-border-width: 1.5;
+    -fx-border-insets: 28.5 32 25 32;
+}
+
+/**
+* 귀퉁이 초록 꺾쇠
+* padding = 화면 가장자리에서 꺾쇠까지 거리, 크기 = 꺾쇠 팔 길이, 테두리 두께 = 선 두께
+* 필요 없으면 FXML에서 crt-corners 묶음을 지우면 된다
+*/
+.crt-corners {
+    -fx-padding: 18;
+}
+
+.crt-corner {
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+    -fx-border-color: crt-frame-green;
+}
+
+.crt-corner.top-left     { -fx-border-width: 1.6 0 0 1.6; }
+.crt-corner.top-right    { -fx-border-width: 1.6 1.6 0 0; }
+.crt-corner.bottom-left  { -fx-border-width: 0 0 1.6 1.6; }
+.crt-corner.bottom-right { -fx-border-width: 0 1.6 1.6 0; }
+
+/** 가로 구분선 (메뉴 화면의 설명 위, 로비의 연결 상태 위) */
+.crt-separator {
+    -fx-background-color: crt-line;
+    -fx-min-height: 1;
+    -fx-pref-height: 1;
+    -fx-max-height: 1;
+    -fx-max-width: 386;
+}
+
+/* ---------- 글자 ---------- */
+
+/**
+* 큰 제목 (BATTLE, SCORE BOARD)
+* 글자 속을 비우고 테두리만 그려서 각인된 듯한 느낌을 낸다
+* 꽉 찬 글자로 바꾸려면 .crt-title .text 블록을 지우면 된다
+*/
+.crt-title {
+    -fx-font-size: 32px;
+    -fx-text-fill: crt-text-bright;
+}
+
+.crt-title .text {
+    -fx-fill: transparent;
+    -fx-stroke: crt-text-bright;
+    -fx-stroke-width: 0.9;
+}
+
+/** 제목 아래 안내 문구 (대전 방식을 선택하세요) */
+.crt-subtitle {
+    -fx-font-size: 18px;
+    -fx-text-fill: crt-text-green;
+}
+
+/** 맨 아래 키 안내 */
+.crt-key-hint {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: crt-text-hint;
+}
+
+/* ---------- 메뉴 항목 ---------- */
+
+/**
+* 항목은 컨트롤러가 menu-item 클래스로 만든다
+* 평소에는 글자만, 선택하면 둥근 초록 테두리 상자가 생긴다
+* 크기·간격은 화면별 CSS(menu_screen.css, score_board.css)에서 정한다
+*/
+.crt-menu .menu-item {
+    -fx-alignment: center;
+    -fx-text-fill: crt-text-bright;
+    -fx-border-color: transparent;
+    -fx-border-width: 1;
+    -fx-border-radius: 11;
+    -fx-background-radius: 11;
+    -fx-cursor: hand;
+}
+
+.crt-menu .menu-item:selected {
+    -fx-border-color: crt-text-green;
+}

@@ -2,6 +2,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
@@ -9,65 +10,79 @@
 P2P 로비: 연결 직후와 매 판이 끝난 뒤의 대기 화면
 서버는 모드를 고르고, 둘 다 '게임 시작'을 누르면 카운트다운 뒤 대전이 시작된다
 대전 종료 후에는 승패 결과 오버레이에서 다시 대전(대기실) / 시작 메뉴로 / 게임 종료를 선택할 수 있다
+
+모양: crt_panel.css (메뉴 화면·스코어보드와 같은 철판 배경 > 직각 CRT 패널 > 귀퉁이 초록 꺾쇠)
+위치·크기·결과 카드: p2p_lobby.css
+
+겹치는 순서 (아래에서 위로): 패널 > 꺾쇠 > 결과 카드 오버레이
 -->
 <StackPane fx:id="root" fx:controller="com.tetr11s.app.controller.P2PLobbyController"
         xmlns="http://javafx.com/javafx/21"
         xmlns:fx="http://javafx.com/fxml/1"
         prefWidth="480" prefHeight="640"
-        stylesheets="@../css/start_menu.css,@../css/p2p.css" styleClass="p2p-root"
+        stylesheets="@../css/crt_panel.css,@../css/p2p_lobby.css" styleClass="crt-screen"
         focusTraversable="true"
         onKeyPressed="#onKeyPressed"
         onKeyReleased="#onKeyReleased">
-        <BorderPane styleClass="start-menu">
-                <top>
-                        <VBox alignment="CENTER" spacing="8" styleClass="terminal-top">
-                                <Label text="LOBBY" styleClass="title"/>
-                                <Label fx:id="connectionLabel" styleClass="key-hint"/>
+        <VBox styleClass="crt-panel,lobby-panel" alignment="TOP_CENTER">
+                <Label text="LOBBY" styleClass="crt-title"/>
+                <!-- 서버/클라이언트 · 상대 주소 · 난이도 -->
+                <Label fx:id="connectionLabel" styleClass="lobby-connection" wrapText="true"/>
+
+                <!-- 대전 모드: 서버만 ←→로 고른다. 항목은 컨트롤러가 채운다 (선택된 모드에 테두리 상자) -->
+                <Label fx:id="modeCaptionLabel" styleClass="lobby-caption,lobby-mode-caption"/>
+                <HBox fx:id="modeBox" styleClass="lobby-modes" alignment="CENTER"/>
+                <Label fx:id="modeDescriptionLabel" styleClass="lobby-description" wrapText="true"/>
+
+                <!-- 나 / 상대 준비 상태 -->
+                <HBox styleClass="lobby-players" alignment="CENTER">
+                        <VBox styleClass="lobby-player" alignment="CENTER">
+                                <Label text="나" styleClass="lobby-caption"/>
+                                <Label fx:id="myReadyLabel" styleClass="p2p-ready"/>
                         </VBox>
-                </top>
-                <center>
-                        <VBox alignment="CENTER" spacing="12" styleClass="terminal-body">
-                                <Label fx:id="modeCaptionLabel" styleClass="p2p-caption"/>
-                                <HBox fx:id="modeBox" alignment="CENTER" spacing="8"/>
-                                <Label fx:id="modeDescriptionLabel" styleClass="p2p-sub" wrapText="true"/>
-                                <HBox alignment="CENTER" spacing="48">
-                                        <VBox alignment="CENTER" spacing="4">
-                                                <Label text="나" styleClass="p2p-caption"/>
-                                                <Label fx:id="myReadyLabel" styleClass="p2p-ready"/>
-                                        </VBox>
-                                        <VBox alignment="CENTER" spacing="4">
-                                                <Label text="상대" styleClass="p2p-caption"/>
-                                                <Label fx:id="peerReadyLabel" styleClass="p2p-ready"/>
-                                        </VBox>
-                                </HBox>
-                                <Label fx:id="readyButton" styleClass="menu-item" onMouseClicked="#onReadyClicked"/>
-                                <Label fx:id="countdownLabel" styleClass="p2p-countdown"/>
-                                <Label fx:id="resultLabel" styleClass="p2p-result"/>
+                        <VBox styleClass="lobby-player" alignment="CENTER">
+                                <Label text="상대" styleClass="lobby-caption"/>
+                                <Label fx:id="peerReadyLabel" styleClass="p2p-ready"/>
                         </VBox>
-                </center>
-                <bottom>
-                        <VBox alignment="CENTER" spacing="8" styleClass="terminal-bottom">
-                                <Label fx:id="networkLabel" styleClass="p2p-network"/>
-                                <Label fx:id="messageLabel" styleClass="message" wrapText="true"/>
-                                <Label fx:id="keyHintLabel" styleClass="key-hint"/>
-                        </VBox>
-                </bottom>
-        </BorderPane>
-        <VBox fx:id="resultOverlay" alignment="CENTER" styleClass="p2p-result-overlay" visible="false" managed="false">
-                <VBox alignment="CENTER" spacing="12" styleClass="p2p-result-card" maxWidth="380" maxHeight="-Infinity">
-                        <BorderPane styleClass="p2p-result-bar">
+                </HBox>
+                <Label fx:id="readyButton" styleClass="menu-item,lobby-ready-button" onMouseClicked="#onReadyClicked"/>
+                <Label fx:id="countdownLabel" styleClass="lobby-countdown"/>
+                <Label fx:id="resultLabel" styleClass="lobby-result"/>
+
+                <!-- 남는 공간: 아래 묶음을 패널 바닥 쪽으로 민다 -->
+                <Region VBox.vgrow="ALWAYS"/>
+
+                <Region styleClass="crt-separator"/>
+                <Label fx:id="networkLabel" styleClass="lobby-network"/>
+                <Label fx:id="messageLabel" styleClass="lobby-message" wrapText="true"/>
+                <Label fx:id="keyHintLabel" styleClass="crt-key-hint"/>
+        </VBox>
+
+        <!-- 패널 네 귀퉁이의 초록 꺾쇠 (패널 위에 겹쳐 그림, 마우스는 통과) -->
+        <StackPane styleClass="crt-corners" mouseTransparent="true">
+                <Region styleClass="crt-corner,top-left" StackPane.alignment="TOP_LEFT"/>
+                <Region styleClass="crt-corner,top-right" StackPane.alignment="TOP_RIGHT"/>
+                <Region styleClass="crt-corner,bottom-left" StackPane.alignment="BOTTOM_LEFT"/>
+                <Region styleClass="crt-corner,bottom-right" StackPane.alignment="BOTTOM_RIGHT"/>
+        </StackPane>
+
+        <!-- 지난 판 결과 카드. 대전이 끝나고 로비로 돌아오면 뜬다 -->
+        <VBox fx:id="resultOverlay" alignment="CENTER" styleClass="lobby-result-overlay" visible="false" managed="false">
+                <VBox alignment="TOP_CENTER" styleClass="lobby-result-card" maxWidth="380" maxHeight="-Infinity">
+                        <BorderPane styleClass="lobby-result-bar">
                                 <left>
-                                        <Label text="■ SYSTEM // P2P RESULT" styleClass="p2p-result-bar-text"/>
+                                        <Label text="■ SYSTEM // P2P RESULT" styleClass="lobby-result-bar-text"/>
                                 </left>
                                 <right>
-                                        <Label text="[X]" styleClass="p2p-result-bar-text"/>
+                                        <Label text="[X]" styleClass="lobby-result-bar-text"/>
                                 </right>
                         </BorderPane>
-                        <VBox alignment="CENTER" spacing="12" style="-fx-padding: 12 28 0 28;">
-                                <Label fx:id="resultOverlayTitle" styleClass="p2p-result-title"/>
-                                <Label text="대전이 종료되었습니다" styleClass="p2p-sub"/>
-                                <VBox fx:id="resultMenuBox" alignment="CENTER" spacing="8"/>
-                                <Label text="↑↓ 선택   Enter 확인   Esc 시작 메뉴" styleClass="key-hint"/>
+                        <VBox alignment="CENTER" styleClass="lobby-result-body">
+                                <!-- 글자색은 컨트롤러가 승리/패배/무승부에 따라 정한다 -->
+                                <Label fx:id="resultOverlayTitle" styleClass="lobby-result-title"/>
+                                <Label text="대전이 종료되었습니다" styleClass="lobby-result-sub"/>
+                                <VBox fx:id="resultMenuBox" alignment="CENTER" styleClass="lobby-result-menu"/>
+                                <Label text="방향키 선택   Enter 확인   Esc 시작 메뉴" styleClass="crt-key-hint"/>
                         </VBox>
                 </VBox>
         </VBox>

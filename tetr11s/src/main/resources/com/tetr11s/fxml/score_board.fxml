@@ -2,50 +2,59 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 
+<!--
+스코어보드 화면
+모양: crt_panel.css (메뉴 화면과 같은 철판 배경 > 직각 CRT 패널 > 귀퉁이 초록 꺾쇠)
+위치·크기·표: score_board.css
+
+키 입력은 최상위 노드로 들어오므로 BorderPane(root)을 최상위로 두고
+패널과 꺾쇠는 그 안의 StackPane에 겹쳐 쌓는다
+-->
 <BorderPane fx:id="root" fx:controller="com.tetr11s.app.controller.ScoreBoardController"
         xmlns="http://javafx.com/javafx/21"
         xmlns:fx="http://javafx.com/fxml/1"
         prefWidth="480" prefHeight="640"
-        stylesheets="@../css/score_board.css" styleClass="scoreboard"
+        stylesheets="@../css/crt_panel.css,@../css/score_board.css" styleClass="crt-screen"
         focusTraversable="true" onKeyPressed="#onKeyPressed" onKeyReleased="#onKeyReleased">
-        <top>
-            <VBox alignment="CENTER" spacing="2" styleClass="terminal-top">
-                <children>
-                    <Label text="SCOREBOARD" styleClass="title"/>
-                    <Label fx:id="modeLabel" styleClass="difficulty-label"/>
-                    <!-- 지금 보고 있는 난이도. ←→로 바꾼다 -->
-                    <Label fx:id="difficultyLabel" styleClass="difficulty-label"/>
-                </children>
-            </VBox>
-        </top>
         <center>
-               <VBox spacing="2" styleClass="terminal-body">
-                      <children>
-                             <HBox styleClass="header-row">
-                                    <children>
-                                           <Label text="순위" styleClass="rank"/>
-                                           <Label text="이름" styleClass="name"/>
-                                           <Label text="점수" styleClass="score"/>
-                                    </children>
-                             </HBox>
-                             <!--
-                             1~10위 줄은 ScoreBoardController가 기록을 보고 채운다
-                             -->
-                             <VBox fx:id="rowBox" spacing="2"/>
-                      </children>
-               </VBox>
+                <StackPane>
+                        <VBox styleClass="crt-panel,score-panel" alignment="TOP_CENTER">
+                                <Label text="SCORE BOARD" styleClass="crt-title"/>
+                                <Label fx:id="modeLabel" styleClass="mode-label"/>
+                                <!-- 지금 보고 있는 난이도. ←→로 바꾼다 -->
+                                <Label fx:id="difficultyLabel" styleClass="difficulty-label"/>
+
+                                <HBox styleClass="header-row">
+                                        <Label text="순위" styleClass="rank"/>
+                                        <Label text="이름" styleClass="name"/>
+                                        <Label text="점수" styleClass="score"/>
+                                </HBox>
+                                <!-- 1~10위 줄은 ScoreBoardController가 기록을 보고 채운다 -->
+                                <VBox fx:id="rowBox" styleClass="row-box"/>
+
+                                <!-- 남는 공간: 아래 메뉴를 패널 바닥 쪽으로 민다 -->
+                                <Region VBox.vgrow="ALWAYS"/>
+
+                                <!--
+                                '시작 메뉴로', '게임 종료' 항목은 ScoreBoardController가 채운다
+                                ↑↓로 고른다 (←→는 난이도 전환)
+                                -->
+                                <VBox fx:id="menuBox" styleClass="crt-menu" alignment="TOP_CENTER"/>
+                                <Label text="Tab 모드 전환   좌우키 난이도 전환   위아래키 선택   Enter 확인   Esc 시작 메뉴로"
+                                       styleClass="crt-key-hint"/>
+                        </VBox>
+
+                        <!-- 패널 네 귀퉁이의 초록 꺾쇠 (패널 위에 겹쳐 그림, 마우스는 통과) -->
+                        <StackPane styleClass="crt-corners" mouseTransparent="true">
+                                <Region styleClass="crt-corner,top-left" StackPane.alignment="TOP_LEFT"/>
+                                <Region styleClass="crt-corner,top-right" StackPane.alignment="TOP_RIGHT"/>
+                                <Region styleClass="crt-corner,bottom-left" StackPane.alignment="BOTTOM_LEFT"/>
+                                <Region styleClass="crt-corner,bottom-right" StackPane.alignment="BOTTOM_RIGHT"/>
+                        </StackPane>
+                </StackPane>
         </center>
-        <bottom>
-               <VBox alignment="CENTER" spacing="10" styleClass="terminal-bottom">
-                      <children>
-                             <!--
-                             '시작 메뉴로', '게임 종료' 항목은 ScoreBoardController가 채운다
-                             시작 메뉴처럼 세로로 놓고 ↑↓로 고른다 (←→는 난이도 전환)
-                             -->
-                             <VBox fx:id="menuBox" alignment="CENTER" spacing="4"/>
-                             <Label text="Tab 모드 전환   ←→ 난이도   ↑↓ 선택   Enter 확인   Esc 시작 메뉴로" styleClass="key-hint"/>                      </children>
-               </VBox>
-        </bottom>
 </BorderPane>
