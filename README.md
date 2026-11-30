@@ -1,5 +1,25 @@
 # Tetr11s
 
+<table>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/e910e6fe-fc53-4731-9c0f-4eff59f73f9a" alt="스크린샷 2026-11-30 194406" width="100%" />
+    </td>
+        <td align="center">
+      <img src="https://github.com/user-attachments/assets/ef0b6da2-9d67-4163-a0c2-3099257306f6" alt="스크린샷 2026-11-30 201030" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="https://github.com/user-attachments/assets/20104a2b-ff9f-4030-bb39-e023db46df6b" alt="스크린샷 2026-11-30 200838" width="100%" />
+    </td>
+<td align="center">
+      <img src="https://github.com/user-attachments/assets/440a2b69-175c-4457-b0f2-ec793383ea50" alt="스크린샷 2026-11-30 200828" width="100%" />
+    </td>
+  </tr>
+</table>
+
+
 Java 21과 JavaFX 21로 만든 테트리스 게임입니다.
 일반 1인 모드, 아이템전, 로컬 2인 대전, AI 대전, P2P 네트워크 대전을 지원합니다.
 
