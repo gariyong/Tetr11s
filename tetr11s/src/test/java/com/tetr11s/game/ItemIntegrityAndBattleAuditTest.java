@@ -257,6 +257,61 @@ class ItemIntegrityAndBattleAuditTest {
     }
 
     @Test
+    void L_아이템으로_지운_줄은_테트로미노_자리만_구멍을_뚫어_공격한다() {
+        ItemGameManager game = startWithItem(Item.L, Tetromino.O, 1L);
+        List<List<GarbageLine>> attacks = new ArrayList<>();
+        game.setOnAttack(attacks::add);
+        Board board = game.getBoard();
+
+        Cell lCell = game.getCurrentItemCells().get(0);
+        int lRow = BOTTOM - (1 - lCell.row());
+        int fullRow = (lRow == BOTTOM) ? BOTTOM - 1 : BOTTOM;
+
+        // fullRow는 O블럭(4,5열)이 착지하면 꽉 차도록 채움
+        for (int c = 0; c < board.width(); c++) {
+            if (c != 4 && c != 5) {
+                board.fillCell(fullRow, c, Tetromino.T, null);
+            }
+        }
+        // lRow는 듬성듬성 2칸(0열, 8열)만 채워둠 -> 기존 방식이면 "X.......X." 같은 어려운 치즈 줄이 되었을 상황
+        board.fillCell(lRow, 0, Tetromino.Z, null);
+        board.fillCell(lRow, 8, Tetromino.S, null);
+
+        game.hardDrop();
+
+        assertEquals(1, attacks.size());
+        List<GarbageLine> sent = attacks.get(0);
+        assertEquals(2, sent.size());
+        // L 줄과 꽉 찬 줄 모두 O블럭 자리(4,5열)만 비고 나머지가 찬 깔끔한 공격 줄이어야 함
+        assertEquals("XXXX..XXXX", sent.get(0).toString());
+        assertEquals("XXXX..XXXX", sent.get(1).toString());
+    }
+
+    @Test
+    void 무게추는_블럭이나_줄을_지워도_공격을_보내지_않는다() {
+        ItemGameManager game = startWithItem(Item.W, Tetromino.O, 1L);
+        List<List<GarbageLine>> attacks = new ArrayList<>();
+        game.setOnAttack(attacks::add);
+        Board board = game.getBoard();
+
+        // 무게추 경로(3~6열)와 좌우(0~2, 7~9열)를 채워 무게추가 10줄 이상 밀며 바닥까지 관통하도록 구성
+        for (int r = 10; r <= BOTTOM; r++) {
+            for (int c = 0; c < board.width(); c++) {
+                if (c != 3 || r >= 15) {
+                    board.fillCell(r, c, Tetromino.T, null);
+                }
+            }
+        }
+
+        game.hardDrop();
+        if (game.isClearing()) {
+            game.finishLineClear();
+        }
+
+        assertTrue(attacks.isEmpty(), "무게추(W)는 블럭이나 줄을 지워도 공격 줄을 보내면 안 됨");
+    }
+
+    @Test
     void 무게추와_메테오는_회전할_수_없다() {
         ItemGameManager weightGame = startWithItem(Item.W, Tetromino.O, 1L);
         assertFalse(weightGame.rotateClockwise(), "무게추(W)는 회전 불가");
