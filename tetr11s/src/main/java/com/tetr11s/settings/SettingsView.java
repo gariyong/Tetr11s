@@ -18,6 +18,7 @@ import com.tetr11s.game.controller.PlayerInput;
 import com.tetr11s.game.tetromino.Cell;
 import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.score.ScoreStore;
+import com.tetr11s.ui.UiSkin;
 
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
@@ -1893,11 +1894,10 @@ public class SettingsView extends StackPane {
         return Math.max(0, Math.min(1, value));
     }
 
-    private static void showMessage(String title, String message) {
+    private void showMessage(String title, String message) {
         Alert alert = new Alert(Alert.AlertType.INFORMATION);
         alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.setContentText(message);
+        UiSkin.styleTerminalAlert(alert, title, message, getScene() == null ? null : getScene().getWindow());
         alert.showAndWait();
     }
 }

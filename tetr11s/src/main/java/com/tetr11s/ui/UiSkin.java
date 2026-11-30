@@ -6,7 +6,12 @@ import com.tetr11s.game.view.BoardView;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.effect.BlendMode;
 import javafx.scene.effect.DropShadow;
@@ -29,6 +34,8 @@ import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.stage.Stage;
+import javafx.stage.Window;
 
 /**
  * 전 화면 공통 산업용 철판 + 9-Slice CRT 베젤 + 초록 터미널 팝업 스킨 유틸리티.
@@ -229,6 +236,87 @@ public final class UiSkin {
         overlay.setVisible(false);
         overlay.setMouseTransparent(true);
         return overlay;
+    }
+
+    /** JavaFX Alert 다이얼로그를 프로젝트 공통 초록 레트로 터미널 스타일로 꾸민다. */
+    public static void styleTerminalAlert(Alert alert, String headerTitle, String message, Window owner) {
+        if (owner != null && owner.isShowing()) {
+            alert.initOwner(owner);
+        }
+        DialogPane pane = alert.getDialogPane();
+        pane.setGraphic(null);
+        pane.setMinWidth(360);
+        pane.setPadding(Insets.EMPTY);
+        pane.setStyle(
+                "-fx-background-color: #101611;"
+                + "-fx-border-color: #03fa05;"
+                + "-fx-border-width: 2;"
+                + "-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic';");
+
+        Label barLeft = new Label("■ SYSTEM // " + (headerTitle == null || headerTitle.isBlank() ? "NOTICE" : headerTitle));
+        barLeft.setFont(terminalFont(13, true));
+        barLeft.setTextFill(Color.rgb(10, 16, 11));
+
+        Label barRight = new Label("[!]");
+        barRight.setFont(terminalFont(13, true));
+        barRight.setTextFill(Color.rgb(10, 16, 11));
+
+        BorderPane titleBar = new BorderPane();
+        titleBar.setLeft(barLeft);
+        titleBar.setRight(barRight);
+        titleBar.setPadding(new Insets(6, 12, 6, 12));
+        titleBar.setStyle("-fx-background-color: #03fa05;");
+        pane.setHeader(titleBar);
+
+        Label bodyLabel = new Label(message == null ? "" : message);
+        bodyLabel.setFont(terminalFont(14, false));
+        bodyLabel.setTextFill(PHOSPHOR_GREEN);
+        bodyLabel.setWrapText(true);
+        bodyLabel.setMaxWidth(340);
+
+        VBox contentBox = new VBox(10, bodyLabel, terminalDivider());
+        contentBox.setPadding(new Insets(18, 20, 6, 20));
+        contentBox.setStyle("-fx-background-color: #101611;");
+        pane.setContent(contentBox);
+
+        Node okNode = pane.lookupButton(ButtonType.OK);
+        if (okNode instanceof Button okButton) {
+            String baseStyle =
+                    "-fx-background-color: #0b120c;"
+                    + "-fx-text-fill: #03fa05;"
+                    + "-fx-border-color: #03fa05;"
+                    + "-fx-border-width: 1.5;"
+                    + "-fx-background-radius: 0;"
+                    + "-fx-border-radius: 0;"
+                    + "-fx-padding: 5 22 5 22;"
+                    + "-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic';"
+                    + "-fx-font-size: 14px;"
+                    + "-fx-font-weight: bold;";
+            String hoverStyle =
+                    "-fx-background-color: #ff690f;"
+                    + "-fx-text-fill: #0b120c;"
+                    + "-fx-border-color: #ffd36a;"
+                    + "-fx-border-width: 1.5;"
+                    + "-fx-background-radius: 0;"
+                    + "-fx-border-radius: 0;"
+                    + "-fx-padding: 5 22 5 22;"
+                    + "-fx-font-family: 'Gulim', 'Dotum', 'Malgun Gothic';"
+                    + "-fx-font-size: 14px;"
+                    + "-fx-font-weight: bold;";
+            okButton.setText("확인");
+            okButton.setCursor(Cursor.HAND);
+            okButton.setStyle(baseStyle);
+            okButton.setOnMouseEntered(event -> okButton.setStyle(hoverStyle));
+            okButton.setOnMouseExited(event -> okButton.setStyle(baseStyle));
+        }
+
+        alert.setOnShowing(event -> {
+            if (pane.getScene() != null && pane.getScene().getWindow() instanceof Stage dialogStage) {
+                if (owner instanceof Stage ownerStage && !ownerStage.getIcons().isEmpty()) {
+                    dialogStage.getIcons().setAll(ownerStage.getIcons());
+                }
+            }
+        });
     }
 
     private static Image loadImage(String resourcePath) {

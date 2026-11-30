@@ -259,7 +259,8 @@ public class ScreenManager {
         items.add(new MenuScreenController.Item("돌아가기", "대전 방식 선택으로 돌아갑니다.", this::showMultimode));
 
         MenuScreenController controller = loader.getController();
-        controller.show("BATTLE", vsAi ? "AI 대전 모드를 선택하세요" : "로컬 2인 대전 모드를 선택하세요",
+        controller.show(vsAi ? "AI BATTLE" : "BATTLE",
+                vsAi ? "AI 대전 모드를 선택하세요" : "로컬 2인 대전 모드를 선택하세요",
                 items, this::showMultimode);
 
         stage.setTitle(vsAi ? "Tetr11s - AI 대전" : "Tetr11s - 로컬 대전");
@@ -281,8 +282,11 @@ public class ScreenManager {
         items.add(new MenuScreenController.Item("돌아가기", "AI 대전 모드 선택으로 돌아갑니다.",
                 this::showAiBattleModeMenu));
 
+        Difficulty gameSpeed = SettingsStore.loadDifficulty();
         MenuScreenController controller = loader.getController();
-        controller.show("AI", mode.displayName() + " 대전 · AI 난이도를 선택하세요", items, this::showAiBattleModeMenu);
+        controller.show("AI LEVEL",
+                mode.displayName() + " 대전 · AI 난이도 선택 (게임 속도: " + gameSpeed.displayName() + ")",
+                items, this::showAiBattleModeMenu);
 
         stage.setTitle("Tetr11s - AI 난이도");
         mountScene(root, MENU_BASE_WIDTH, MENU_BASE_HEIGHT);

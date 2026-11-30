@@ -95,9 +95,16 @@ public class ScoreBoardController {
                 new MenuEntry("시작 메뉴로", onMenu),
                 new MenuEntry("게임 종료", onExit)));
         menuBox.getChildren().clear();
-        for (MenuEntry entry : menu.entries()) {
+        for (int i = 0; i < menu.entries().size(); i++) {
+            int index = i;
+            MenuEntry entry = menu.entries().get(i);
             Label label = new Label(entry.label());
             label.getStyleClass().add("menu-item");
+            label.setOnMouseEntered(event -> select(index));
+            label.setOnMouseClicked(event -> {
+                select(index);
+                menu.activate();
+            });
             menuBox.getChildren().add(label);
         }
         showSelection();
@@ -161,6 +168,14 @@ public class ScoreBoardController {
             ScoreEntry entry = rank < entries.size() ? entries.get(rank) : null;
             rowBox.getChildren().add(createRow(rank, entry, rank == highlight));
         }
+    }
+
+    // 마우스로 올리거나 누른 항목을 선택 상태로 만든다
+    private void select(int index) {
+        while (menu.selectedIndex() != index) {
+            menu.moveDown();
+        }
+        showSelection();
     }
 
     // 선택된 항목만 강조 표시 (시작 메뉴와 같은 방식)

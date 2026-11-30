@@ -9,7 +9,7 @@ package com.tetr11s.game.battle;
  */
 public enum BattleMode {
     NORMAL("일반", "2줄 이상 지우면 상대 보드에 공격 줄이 추가됩니다."),
-    ITEM("아이템", "아이템(L, W, H, O, M)을 활용해 상대를 공격합니다."),
+    ITEM("아이템", "아이템(L, W, H, O, M, H2O)을 활용해 상대를 공격합니다."),
     TIME_LIMIT("시간제한", "2분 제한 시간 종료 시 점수가 더 높은 플레이어가 승리합니다.");
 
     private final String displayName;

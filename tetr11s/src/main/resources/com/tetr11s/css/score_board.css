@@ -126,6 +126,7 @@
     -fx-text-fill: #03fa05;
     -fx-border-color: rgba(3, 250, 5, 0.45);
     -fx-border-width: 1;
+    -fx-cursor: hand;
 }
 
 .menu-item:selected {

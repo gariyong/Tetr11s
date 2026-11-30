@@ -64,6 +64,7 @@ public class P2PBattleController implements ActiveScreen {
     @Override
     public void stop() {
         gameLoop.stop();
+        view.stopAnimations();
         releaseAllKeys();
     }
 

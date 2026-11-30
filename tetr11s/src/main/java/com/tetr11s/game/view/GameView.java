@@ -126,6 +126,12 @@ public class GameView extends StackPane {
         return furBoxView;
     }
 
+    /** 장식 애니메이션(회전 PC/원숭이, 3D 회전 박스) 타이머를 정지한다. */
+    public void stopAnimations() {
+        pcMonkeyProp.stop();
+        furBoxView.stop();
+    }
+
     /** 게임오버 뒤 Enter로 다시 시작할 수 있는지 알려 준다. 게임오버 팝업 안내 문구에 쓰인다. */
     public void setRestartAvailable(boolean available) {
         this.restartAvailable = available;

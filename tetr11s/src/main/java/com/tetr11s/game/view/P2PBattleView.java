@@ -34,8 +34,8 @@ import javafx.scene.text.FontWeight;
  */
 public class P2PBattleView extends StackPane {
 
-    // 내 쪽(홀드 126 + 보드 304 + 사이드바 152 + 간격 28) + 상대 쪽(사이드바 152 + 보드 304 + 간격 14) + 구분선과 여백
-    public static final double BASE_WIDTH = 1180;
+    // 내 쪽(홀드 142 + 보드 320 + 사이드바 158 + 간격 16 = 636) + 상대 쪽(사이드바 158 + 보드 320 + 간격 8 = 486) + 중앙 3D 박스(62) + 여백
+    public static final double BASE_WIDTH = 1220;
     public static final double BASE_HEIGHT = BattleView.BASE_HEIGHT;
 
     private static final long TIMER_URGENT_MS = 10_000L;
@@ -49,6 +49,7 @@ public class P2PBattleView extends StackPane {
     private final P2PBattle battle;
     private final BattlePlayerView myView;
     private final BattlePlayerView peerView;
+    private final SpinningFurBoxView centerBox;
     private final Label timerLabel;
     private final Label networkLabel;
     private final Label escHintLabel;
@@ -101,7 +102,7 @@ public class P2PBattleView extends StackPane {
         upperDivider.setStyle("-fx-background-color: rgba(3, 250, 5, 0.45);");
         VBox.setVgrow(upperDivider, Priority.ALWAYS);
 
-        SpinningFurBoxView centerBox = new SpinningFurBoxView(60);
+        this.centerBox = new SpinningFurBoxView(60);
 
         Region lowerDivider = new Region();
         lowerDivider.setPrefWidth(2);
@@ -153,6 +154,13 @@ public class P2PBattleView extends StackPane {
         setPrefSize(BASE_WIDTH, BASE_HEIGHT);
         setMinSize(BASE_WIDTH, BASE_HEIGHT);
         setMaxSize(BASE_WIDTH, BASE_HEIGHT);
+    }
+
+    /** 회전 박스 및 양쪽 PC/원숭이 장식 애니메이션 타이머를 정지한다. */
+    public void stopAnimations() {
+        myView.stopAnimations();
+        peerView.stopAnimations();
+        centerBox.stop();
     }
 
     /** 내 게임, 상대 화면, 남은 시간, 연결 상태, 오버레이를 지금 상태로 다시 그린다 (매 프레임) */

@@ -1,11 +1,13 @@
 package com.tetr11s.ui;
 
 import static com.tetr11s.fx.FxTestSupport.callFx;
+import static com.tetr11s.fx.FxTestSupport.hasText;
 import static com.tetr11s.fx.FxTestSupport.runFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -14,12 +16,19 @@ import com.tetr11s.fx.FxTestBase;
 import com.tetr11s.game.Board;
 import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.GameManager;
+import com.tetr11s.game.battle.BattleManager;
+import com.tetr11s.game.battle.BattleMode;
+import com.tetr11s.game.controller.BattleKeyBindings;
 import com.tetr11s.game.tetromino.Tetromino;
 import com.tetr11s.game.view.BattlePlayerView;
+import com.tetr11s.game.view.BattleView;
 import com.tetr11s.settings.DefaultPalette;
 
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
@@ -86,6 +95,53 @@ class UiSkinAndPropsTest extends FxTestBase {
 
         runFx(() -> aiView.setMonkeyVisible(true));
         assertTrue(aiView.pcMonkeyProp().isMonkeyVisible());
+        assertTrue(hasText(aiView, "AUTO // CPU"));
+        assertFalse(hasText(humanView, "AUTO // CPU"));
+    }
+
+    @Test
+    void AI_대전_화면은_AI_스펙과_전용_터미널_팝업을_표시하고_애니메이션을_정지할_수_있다() {
+        GameManager p1 = new GameManager(new Board(), () -> Tetromino.O, Difficulty.NORMAL);
+        GameManager p2 = new GameManager(new Board(), () -> Tetromino.O, Difficulty.NORMAL);
+        BattleManager battle = new BattleManager(BattleMode.NORMAL, p1, p2, 120_000);
+        battle.start();
+
+        BattleView aiBattleView = callFx(() ->
+                new BattleView(battle, new DefaultPalette(), new BattleKeyBindings(), Difficulty.HARD));
+
+        assertTrue(aiBattleView.player1View().pcMonkeyProp().isMonkeyVisible());
+        assertFalse(aiBattleView.player2View().pcMonkeyProp().isMonkeyVisible());
+        assertTrue(hasText(aiBattleView, "AUTO // CPU"));
+        assertTrue(hasText(aiBattleView, "AI가 조작합니다"));
+        assertTrue(hasText(aiBattleView, "AI 등급 : Hard"));
+        assertTrue(hasText(aiBattleView, "홀드 : 사용"));
+        assertTrue(hasText(aiBattleView, "수 읽기 : 다음 블럭 포함"));
+        assertTrue(hasText(aiBattleView, "SYSTEM // AI BATTLE TERMINAL"));
+
+        runFx(() -> {
+            aiBattleView.setPaused(true);
+            aiBattleView.refresh();
+        });
+        assertTrue(hasText(aiBattleView, "AI 대전이 일시정지되었습니다"));
+
+        runFx(aiBattleView::stopAnimations);
+    }
+
+    @Test
+    void 터미널_알림_팝업_스킨이_DialogPane에_정상_적용된다() {
+        Alert alert = callFx(() -> {
+            Alert a = new Alert(Alert.AlertType.INFORMATION);
+            UiSkin.styleTerminalAlert(a, "초기화", "설정을 초기화했습니다.", null);
+            return a;
+        });
+
+        assertNull(callFx(() -> alert.getDialogPane().getGraphic()));
+        assertTrue(hasText(alert.getDialogPane(), "■ SYSTEM // 초기화"));
+        assertTrue(hasText(alert.getDialogPane(), "설정을 초기화했습니다."));
+        Button ok = callFx(() -> (Button) alert.getDialogPane().lookupButton(ButtonType.OK));
+        assertNotNull(ok);
+        assertEquals("확인", callFx(ok::getText));
+        assertTrue(callFx(ok::getStyle).contains("#03fa05"));
     }
 
     @Test

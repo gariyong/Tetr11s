@@ -72,5 +72,6 @@ public class GameScreen implements ActiveScreen {
 
     public void stop(){
         controller.stop();
+        view.stopAnimations();
     }
 }
