@@ -2,6 +2,8 @@ package com.tetr11s.game.controller;
 
 import java.util.Objects;
 
+import com.tetr11s.game.ai.AiDriver;
+import com.tetr11s.game.ai.AiProfile;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.view.BattleView;
@@ -33,6 +35,7 @@ public class BattleController {
 
     private final PlayerRunner player1;
     private final PlayerRunner player2;
+    private final AiDriver bot;
     private final AnimationTimer gameLoop;
 
     private long lastFrameMs;
@@ -47,6 +50,11 @@ public class BattleController {
 
     public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
                             Runnable onExit, Runnable onRestart, Runnable onQuitApp) {
+        this(battle, view, bindings, onExit, onRestart, onQuitApp, null);
+    }
+
+    public BattleController(BattleManager battle, BattleView view, BattleKeyBindings bindings,
+                            Runnable onExit, Runnable onRestart, Runnable onQuitApp, AiProfile botProfile) {
         this.battle = Objects.requireNonNull(battle, "battle");
         this.view = Objects.requireNonNull(view, "view");
         this.bindings = Objects.requireNonNull(bindings, "bindings");
@@ -58,6 +66,7 @@ public class BattleController {
 
         this.player1 = new PlayerRunner(battle.getPlayer1());
         this.player2 = new PlayerRunner(battle.getPlayer2());
+        this.bot = botProfile == null ? null : new AiDriver(player2, botProfile);
 
         this.gameLoop = new AnimationTimer() {
             @Override
@@ -77,6 +86,7 @@ public class BattleController {
         lastFrameMs = now;
         player1.reset(now);
         player2.reset(now);
+        if (bot != null) bot.reset(now);
         syncAndRefresh();
         gameLoop.start();
     }
@@ -132,7 +142,7 @@ public class BattleController {
 
         bindings.inputFor(code).ifPresent(input -> {
             event.consume();
-            PlayerRunner runner = runnerFor(input.player());
+            PlayerRunner runner = runnerFor(playerFor(input));
             long now = nowMillis();
             if (runner.onPress(input.action(), now)) {
                 battle.update(0);
@@ -146,7 +156,7 @@ public class BattleController {
 
     public void onKeyReleased(KeyEvent event) {
         bindings.inputFor(event.getCode()).ifPresent(input ->
-                runnerFor(input.player()).onRelease(input.action(), nowMillis()));
+                runnerFor(playerFor(input)).onRelease(input.action(), nowMillis()));
     }
 
     /** 창 포커스를 잃으면 키를 뗀 신호가 오지 않으므로 양쪽 플레이어 키를 모두 초기화한다. */
@@ -170,6 +180,7 @@ public class BattleController {
         player2.syncDropClock(now);
         player1.clearKeys();
         player2.clearKeys();
+        if (bot != null) bot.reset(now);
         syncAndRefresh();
     }
 
@@ -185,7 +196,8 @@ public class BattleController {
         lastFrameMs = now;
 
         boolean changed1 = player1.step(now, elapsed);
-        boolean changed2 = player2.step(now, elapsed);
+        boolean botActed = bot != null && bot.step(now);
+        boolean changed2 = player2.step(now, elapsed) || botActed;
 
         // 두 플레이어를 모두 진행시킨 직후 승패·제한시간을 판정한다 (동시 게임오버 → 무승부)
         battle.update(elapsed);
@@ -224,5 +236,9 @@ public class BattleController {
 
     private static long nowMillis() {
         return System.nanoTime() / 1_000_000;
+    }
+
+    private int playerFor(PlayerInput input) {
+        return bot != null ? 1 : input.player();
     }
 }

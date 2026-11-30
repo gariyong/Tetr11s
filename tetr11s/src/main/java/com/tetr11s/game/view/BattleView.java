@@ -3,6 +3,7 @@ package com.tetr11s.game.view;
 import java.util.List;
 import java.util.Objects;
 
+import com.tetr11s.game.Difficulty;
 import com.tetr11s.game.battle.BattleManager;
 import com.tetr11s.game.battle.BattleMode;
 import com.tetr11s.game.battle.BattleResult;
@@ -51,6 +52,10 @@ public class BattleView extends StackPane {
             + "-fx-background-color: #f0f000; -fx-text-fill: #12121c; -fx-background-radius: 6;";
 
     private final BattleManager battle;
+    private final String p1Name;   // 보드 제목·승자 이름 (2인 대전: PLAYER 1 / PLAYER 2, AI 대전: PLAYER / AI)
+    private final String p2Name;
+    private final String p1Short;  // 결과 점수 줄의 짧은 이름 (2인 대전: P1 / P2, AI 대전: PLAYER / AI)
+    private final String p2Short;
     private final BattlePlayerView p1View;
     private final BattlePlayerView p2View;
     private final Label timerLabel;
@@ -65,18 +70,36 @@ public class BattleView extends StackPane {
     private boolean paused;
 
     public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings) {
+        this(battle, palette, bindings, null);
+    }
+
+    /**
+     * @param aiLevel AI 대전이면 AI 난이도, 2인 대전이면 null.
+     *                AI 대전에서는 플레이어 2를 "AI"로 표시하고, 플레이어 1 안내에 두 키 묶음을 함께 보여 주며,
+     *                상단 바에 AI 난이도를 보여 준다
+     */
+    public BattleView(BattleManager battle, DefaultPalette palette, BattleKeyBindings bindings, Difficulty aiLevel) {
         this.battle = Objects.requireNonNull(battle, "battle");
         Objects.requireNonNull(palette, "palette");
         Objects.requireNonNull(bindings, "bindings");
+        boolean vsAi = aiLevel != null;
+
+        this.p1Name = vsAi ? "PLAYER" : "PLAYER 1";
+        this.p2Name = vsAi ? "AI" : "PLAYER 2";
+        this.p1Short = vsAi ? "PLAYER" : "P1";
+        this.p2Short = vsAi ? "AI" : "P2";
+        String p1Help = vsAi ? bindings.helpTextForBoth() : bindings.helpTextFor(1);
+        String p2Help = vsAi ? "AI가 조작합니다" : bindings.helpTextFor(2);
 
         this.p1View = new BattlePlayerView(
-                "PLAYER 1", P1_ACCENT, battle.getPlayer1(), palette, bindings.helpTextFor(1), true);
+                p1Name, P1_ACCENT, battle.getPlayer1(), palette, p1Help, true);
         this.p2View = new BattlePlayerView(
-                "PLAYER 2", P2_ACCENT, battle.getPlayer2(), palette, bindings.helpTextFor(2), false);
+                p2Name, P2_ACCENT, battle.getPlayer2(), palette, p2Help, false);
 
         // ----- 상단 바 -----
-        String modeText = "로컬 대전 · " + battle.getMode().displayName()
-                + " (" + battle.getPlayer1().getDifficulty().displayName() + ")";
+        String modeText = (vsAi ? "AI 대전 · " : "로컬 대전 · ") + battle.getMode().displayName()
+                + " (" + battle.getPlayer1().getDifficulty().displayName() + ")"
+                + (vsAi ? " · AI: " + aiLevel.displayName() : "");
         Label modeLabel = new Label(modeText);
         modeLabel.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 16));
         modeLabel.setTextFill(Color.rgb(210, 215, 230));
@@ -243,11 +266,11 @@ public class BattleView extends StackPane {
     private void showResult(BattleResult result) {
         switch (result) {
             case PLAYER1_WIN -> {
-                winnerLabel.setText("PLAYER 1 WIN!");
+                winnerLabel.setText(p1Name + " WIN!");
                 winnerLabel.setTextFill(P1_ACCENT);
             }
             case PLAYER2_WIN -> {
-                winnerLabel.setText("PLAYER 2 WIN!");
+                winnerLabel.setText(p2Name + " WIN!");
                 winnerLabel.setTextFill(P2_ACCENT);
             }
             case DRAW -> {
@@ -255,8 +278,8 @@ public class BattleView extends StackPane {
                 winnerLabel.setTextFill(DRAW_COLOR);
             }
         }
-        resultDetailLabel.setText(String.format("P1 %,d점   vs   P2 %,d점",
-                battle.getPlayer1().getScore(), battle.getPlayer2().getScore()));
+        resultDetailLabel.setText(String.format("%s %,d점   vs   %s %,d점",
+                p1Short, battle.getPlayer1().getScore(), p2Short, battle.getPlayer2().getScore()));
         resultMenuBox.setVisible(true);
         resultMenuBox.setManaged(true);
         actionHintLabel.setText("↑↓ 선택     |     Enter 확인     |     Esc 시작 메뉴");
