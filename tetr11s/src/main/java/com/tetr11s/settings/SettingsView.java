@@ -541,24 +541,25 @@ public class SettingsView extends StackPane {
         diffBlock.getChildren().add(diffRow);
         panel.getChildren().add(diffBlock);
 
-        VBox bugBlock = new VBox(4);
-        bugModeCheck = terminalCheckBox("## 템전 버그판");
-        bugModeCheck.setSelected(SettingsStore.loadItemBugMode());
-        bugModeCheck.setOnAction(event -> {
-            if (syncingUi) {
-                return;
-            }
-            SettingsStore.saveItemBugMode(bugModeCheck.isSelected());
-            refreshUi();
-            setFooterStatus(bugModeCheck.isSelected() ? "아이템 버그판 모드를 켰습니다." : "아이템 버그판 모드를 껐습니다.");
-        });
-        registerControl(bugModeCheck, 1, rows.size(), 0);
-        rows.add(List.of(bugModeCheck));
-
-        Label bugHint = new Label("  (4회 고정 후 다음 블록 아이템 등장 · 테스트용)");
-        bugHint.getStyleClass().add("terminal-hint");
-        bugBlock.getChildren().addAll(bugModeCheck, bugHint);
-        panel.getChildren().add(bugBlock);
+        // 릴리즈 빌드에서는 테스트용 "템전 버그판" 토글을 숨긴다 (다시 쓰려면 아래 주석을 풀고 ScreenManager.showGame도 같이 되돌린다)
+        // VBox bugBlock = new VBox(4);
+        // bugModeCheck = terminalCheckBox("## 템전 버그판");
+        // bugModeCheck.setSelected(SettingsStore.loadItemBugMode());
+        // bugModeCheck.setOnAction(event -> {
+        //     if (syncingUi) {
+        //         return;
+        //     }
+        //     SettingsStore.saveItemBugMode(bugModeCheck.isSelected());
+        //     refreshUi();
+        //     setFooterStatus(bugModeCheck.isSelected() ? "아이템 버그판 모드를 켰습니다." : "아이템 버그판 모드를 껐습니다.");
+        // });
+        // registerControl(bugModeCheck, 1, rows.size(), 0);
+        // rows.add(List.of(bugModeCheck));
+        //
+        // Label bugHint = new Label("  (4회 고정 후 다음 블록 아이템 등장 · 테스트용)");
+        // bugHint.getStyleClass().add("terminal-hint");
+        // bugBlock.getChildren().addAll(bugModeCheck, bugHint);
+        // panel.getChildren().add(bugBlock);
 
         return panel;
     }
